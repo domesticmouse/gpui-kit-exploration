@@ -203,13 +203,21 @@ impl DualPaneIdeApp {
                     let comp_value = comp.value.clone();
                     let bucket_label = comp.assembly_bucket.label();
                     let pin_count = unit.pins.len();
-                    let jump_line = self
-                        .yaml_index
-                        .unit_lines
-                        .get(&unit_id)
-                        .or_else(|| self.yaml_index.component_lines.get(&comp_id))
-                        .copied()
-                        .unwrap_or(0);
+                    let jump_line = if ucount > 1 {
+                        self.yaml_index
+                            .unit_lines
+                            .get(&unit_id)
+                            .or_else(|| self.yaml_index.component_lines.get(&comp_id))
+                            .copied()
+                            .unwrap_or(0)
+                    } else {
+                        self.yaml_index
+                            .component_lines
+                            .get(&comp_id)
+                            .or_else(|| self.yaml_index.unit_lines.get(&unit_id))
+                            .copied()
+                            .unwrap_or(0)
+                    };
 
                     unit_rows.push(
                         div()
@@ -688,13 +696,21 @@ impl DualPaneIdeApp {
                 let ucount = comp.units.len();
                 for unit in &comp.units {
                     if unit.block_id == Some(blk_id) {
-                        let line = self
-                            .yaml_index
-                            .unit_lines
-                            .get(&unit.id)
-                            .or_else(|| self.yaml_index.component_lines.get(&comp.id))
-                            .copied()
-                            .unwrap_or(0);
+                        let line = if ucount > 1 {
+                            self.yaml_index
+                                .unit_lines
+                                .get(&unit.id)
+                                .or_else(|| self.yaml_index.component_lines.get(&comp.id))
+                                .copied()
+                                .unwrap_or(0)
+                        } else {
+                            self.yaml_index
+                                .component_lines
+                                .get(&comp.id)
+                                .or_else(|| self.yaml_index.unit_lines.get(&unit.id))
+                                .copied()
+                                .unwrap_or(0)
+                        };
                         units_in_blk.push((
                             unit_label(&comp.refdes, ucount, &unit.suffix),
                             comp.value.clone(),

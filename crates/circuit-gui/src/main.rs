@@ -74,7 +74,8 @@ impl DualPaneIdeApp {
                 .default_value(initial_yaml.clone())
                 .line_number(true)
                 .searchable(true)
-                .soft_wrap(false);
+                .soft_wrap(false)
+                .cursor_surrounding_lines(Some(6));
             state.set_highlighter_factory(
                 Rc::new(|_lang| Some(Box::new(YamlHighlighter::new()))),
                 cx,

@@ -127,7 +127,11 @@ impl YamlLineIndex {
             let indent = raw_line.len() - raw_line.trim_start().len();
             let trimmed = raw_line.trim();
 
-            if indent == 0 && !trimmed.is_empty() && !trimmed.starts_with('#') {
+            if indent == 0
+                && !trimmed.is_empty()
+                && !trimmed.starts_with('#')
+                && !trimmed.starts_with("- ")
+            {
                 cur_block_id = None;
                 cur_block_name = None;
                 cur_comp_id = None;
@@ -542,5 +546,27 @@ impl InputHighlighter for YamlHighlighter {
 
     fn fold_ranges(&self, _text: &Rope) -> Vec<FoldRange> {
         Vec::new()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[::core::prelude::v1::test]
+    fn indexes_benchmark_yaml_entities_to_nonzero_lines() {
+        let yaml = include_str!("../../../fixtures/envelope-follower-u1/envelope_follower_u1.circuit.yaml");
+        let idx = YamlLineIndex::build(yaml);
+        assert_eq!(idx.block_lines.len(), 5, "all 5 blocks indexed");
+        assert_eq!(idx.component_lines.len(), 35, "all 35 components indexed");
+        assert_eq!(idx.unit_lines.len(), 39, "all 39 units indexed");
+        assert_eq!(idx.net_lines.len(), 23, "all 23 nets indexed");
+        assert_eq!(idx.review_pin_lines.len(), 2, "both review pins indexed");
+        assert!(idx.block_lines.values().all(|&l| l > 0));
+        assert!(idx.component_lines.values().all(|&l| l > 0));
+        assert!(idx.unit_lines.values().all(|&l| l > 0));
+        assert!(idx.net_lines.values().all(|&l| l > 0));
+        assert!(idx.review_pin_lines.values().all(|&l| l > 0));
+        assert!(idx.pin_lines.contains_key(&("TP4".to_string(), "1".to_string())));
     }
 }
