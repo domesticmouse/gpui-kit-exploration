@@ -21,7 +21,6 @@ const COL_BLOCKS: usize = 3;
 const COL_FOOTPRINT: usize = 4;
 const COL_LCSC: usize = 5;
 const COL_UNITS: usize = 6;
-const COL_STATUS: usize = 7;
 
 gpui_kit::actions!(bom_table, [CancelInlineEdit]);
 
@@ -44,7 +43,6 @@ struct BomRow {
 enum ActiveCellEdit {
     Value {
         component_id: Uuid,
-        original: String,
         input: Entity<InputState>,
         _sub: Subscription,
     },
@@ -216,7 +214,6 @@ impl BomTableDelegate {
 
                 table.delegate_mut().editing = Some(ActiveCellEdit::Value {
                     component_id: comp_id,
-                    original,
                     input: input.clone(),
                     _sub: sub,
                 });

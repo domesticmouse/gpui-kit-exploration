@@ -329,6 +329,16 @@ impl WorkbenchApp {
                     vec!["net".to_string(), "connectivity".to_string(), "pins".to_string()],
                     IconName::GitBranch,
                 ),
+                (
+                    "Switch to ERC Diagnostics tab".to_string(),
+                    vec!["erc".to_string(), "diagnostics".to_string(), "errors".to_string()],
+                    IconName::TriangleAlert,
+                ),
+                (
+                    "Switch to Review Pins tab".to_string(),
+                    vec!["review".to_string(), "pins".to_string(), "comments".to_string()],
+                    IconName::MessageSquare,
+                ),
             ],
         ));
         action_groups.push(vec![
@@ -337,6 +347,8 @@ impl WorkbenchApp {
             PaletteAction::Save,
             PaletteAction::FocusPanel(FocusTargetPanel::Bom),
             PaletteAction::FocusPanel(FocusTargetPanel::Connectivity),
+            PaletteAction::FocusPanel(FocusTargetPanel::Erc),
+            PaletteAction::FocusPanel(FocusTargetPanel::ReviewPins),
         ]);
 
         let action_groups = Rc::new(action_groups);
@@ -515,9 +527,9 @@ impl Render for WorkbenchApp {
             .clone()
             .unwrap_or_else(|| "Ready".to_string());
         let ipc_badge = if doc_ref.ipc_active {
-            "IPC Live"
+            format!("IPC Live ({})", doc_ref.ipc_socket_path.display())
         } else {
-            "IPC Off"
+            "IPC Off".to_string()
         };
 
         v_flex()

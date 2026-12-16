@@ -40,4 +40,3 @@ taffy = { opt-level = 3 }
 resvg = { opt-level = 3 }
 ttf-parser = { opt-level = 3 }
 ropey = { opt-level = 3 }
-tree-sitter = { opt-level = 3 }

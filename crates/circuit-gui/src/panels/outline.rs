@@ -11,7 +11,6 @@ use gpui_kit::*;
 use uuid::Uuid;
 
 pub struct OutlinePanel {
-    doc: Entity<CircuitDocument>,
     wb: Entity<WorkbenchState>,
     tree_state: Entity<TreeState>,
     last_selected_id: Option<SharedString>,
@@ -54,7 +53,6 @@ impl OutlinePanel {
         });
 
         Self {
-            doc,
             wb,
             tree_state,
             last_selected_id: None,
