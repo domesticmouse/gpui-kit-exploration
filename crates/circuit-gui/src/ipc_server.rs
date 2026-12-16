@@ -1,5 +1,5 @@
 use circuit_core::{
-    DocumentSession, ExecutionMode, Request, Response, acquire_ipc_lock,
+    DocumentSession, ExecutionMode, MutationOp, Request, Response, acquire_ipc_lock,
 };
 use futures_lite::io::{AsyncBufReadExt, AsyncWriteExt, BufReader};
 use gpui_kit::*;
@@ -45,6 +45,21 @@ impl CircuitDocument {
         self.session.save_to_disk()?;
         cx.notify();
         Ok(())
+    }
+
+    pub fn apply_ops(
+        &mut self,
+        summary: impl Into<String>,
+        ops: Vec<MutationOp>,
+        cx: &mut Context<Self>,
+    ) -> std::result::Result<(), String> {
+        match self.session.apply_batch(None, Some(summary.into()), &ops) {
+            Ok(_) => {
+                cx.notify();
+                Ok(())
+            }
+            Err(err) => Err(format!("{}: {}", err.code, err.message)),
+        }
     }
 }
 

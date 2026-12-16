@@ -17,3 +17,4 @@ futures-channel.workspace = true
 futures-lite.workspace = true
 gpui-kit.workspace = true
 serde_json.workspace = true
+uuid.workspace = true
