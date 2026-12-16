@@ -11,7 +11,7 @@ use gpui_kit::component::dock::{
     DockArea, DockLayout, DockPlacement, DockSkin, PanelId, panel_handle,
 };
 use gpui_kit::assets::IconName;
-use gpui_kit::component::theme::ActiveTheme;
+use gpui_kit::component::theme::{ActiveTheme, Theme, ThemeMode};
 use gpui_kit::component::{Sizable, StyledExt, WindowExt, h_flex, v_flex};
 use gpui_kit::*;
 use ipc_server::{CircuitDocument, start_ipc_server};
@@ -42,6 +42,7 @@ enum PaletteAction {
     JumpErc(usize),
     JumpReviewPin(usize),
     FocusPanel(FocusTargetPanel),
+    ToggleTheme,
     Undo,
     Redo,
     Save,
@@ -339,6 +340,11 @@ impl WorkbenchApp {
                     vec!["review".to_string(), "pins".to_string(), "comments".to_string()],
                     IconName::MessageSquare,
                 ),
+                (
+                    "Toggle Dark / Light theme".to_string(),
+                    vec!["theme".to_string(), "dark".to_string(), "light".to_string()],
+                    IconName::SunMoon,
+                ),
             ],
         ));
         action_groups.push(vec![
@@ -349,6 +355,7 @@ impl WorkbenchApp {
             PaletteAction::FocusPanel(FocusTargetPanel::Connectivity),
             PaletteAction::FocusPanel(FocusTargetPanel::Erc),
             PaletteAction::FocusPanel(FocusTargetPanel::ReviewPins),
+            PaletteAction::ToggleTheme,
         ]);
 
         let action_groups = Rc::new(action_groups);
@@ -445,6 +452,14 @@ impl WorkbenchApp {
                                     cx.notify();
                                 });
                             }
+                            PaletteAction::ToggleTheme => {
+                                let next = if cx.theme().mode.is_dark() {
+                                    ThemeMode::Light
+                                } else {
+                                    ThemeMode::Dark
+                                };
+                                Theme::change(next, Some(window), cx);
+                            }
                             PaletteAction::Undo => {
                                 doc.update(cx, |d, cx| {
                                     d.undo(cx);
@@ -532,6 +547,8 @@ impl Render for WorkbenchApp {
             "IPC Off".to_string()
         };
 
+        let is_dark = theme.mode.is_dark();
+
         v_flex()
             .key_context("WorkbenchRoot")
             .track_focus(&self.focus_handle)
@@ -597,6 +614,20 @@ impl Render for WorkbenchApp {
                         h_flex()
                             .gap_1p5()
                             .items_center()
+                            .child(
+                                Button::new("theme-toggle-btn")
+                                    .label(if is_dark { "Light" } else { "Dark" })
+                                    .xsmall()
+                                    .ghost()
+                                    .on_click(cx.listener(|_this, _, window, cx| {
+                                        let next = if cx.theme().mode.is_dark() {
+                                            ThemeMode::Light
+                                        } else {
+                                            ThemeMode::Dark
+                                        };
+                                        Theme::change(next, Some(window), cx);
+                                    })),
+                            )
                             .child(
                                 Button::new("cmd-palette-btn")
                                     .label("⌘K Quick Jump")
@@ -689,6 +720,7 @@ fn main() {
     let app = gpui_kit::platform::application().with_assets(gpui_kit::assets::Assets);
     app.run(move |cx| {
         gpui_kit::init(cx);
+        Theme::change(ThemeMode::Dark, None, cx);
         cx.bind_keys([
             KeyBinding::new("cmd-z", Undo, Some("WorkbenchRoot")),
             KeyBinding::new("cmd-shift-z", Redo, Some("WorkbenchRoot")),
