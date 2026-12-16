@@ -643,6 +643,12 @@ fn main() {
     let app = gpui_kit::platform::application().with_assets(gpui_kit::assets::Assets);
     app.run(move |cx| {
         gpui_kit::init(cx);
+        cx.on_window_closed(|cx, _window_id| {
+            if cx.windows().is_empty() {
+                cx.quit();
+            }
+        })
+        .detach();
 
         // Bind unified document Undo/Redo/Save across both the outer shell and the YAML editor.
         cx.bind_keys([
