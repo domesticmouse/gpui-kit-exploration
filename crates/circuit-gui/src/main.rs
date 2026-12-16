@@ -1,4 +1,5 @@
 mod ipc_server;
+mod kicad_sym;
 mod panels;
 mod state;
 

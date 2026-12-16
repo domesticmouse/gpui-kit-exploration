@@ -1,4 +1,5 @@
 use crate::ipc_server::CircuitDocument;
+use crate::kicad_sym::{FillKind, KiGraphic, KiSymbolLibrary, KiUnitGraphics};
 use crate::state::{
     CanvasFocusRequest, Selection, WorkbenchState, format_review_target, unit_display_label,
 };
@@ -53,6 +54,47 @@ impl Camera {
     }
 }
 
+const LAYOUT_SPREAD: f32 = 1.45;
+const KICAD_MM_TO_WORLD: f32 = 3.2;
+
+#[derive(Default)]
+struct KiSymbolCache {
+    units: HashMap<(String, u32), KiUnitGraphics>,
+    power: HashMap<String, KiUnitGraphics>,
+    loaded_symbols: usize,
+}
+
+impl KiSymbolCache {
+    fn load_for_circuit(circuit: &Circuit) -> Self {
+        let mut lib = KiSymbolLibrary::with_default_kicad_dirs();
+        if !lib.is_available() {
+            return Self::default();
+        }
+        let mut cache = Self::default();
+        let mut seen_syms = std::collections::HashSet::new();
+        for comp in &circuit.components {
+            if let Some(sym) = lib.get(&comp.symbol_id).cloned() {
+                seen_syms.insert(comp.symbol_id.clone());
+                for unit in &comp.units {
+                    let key = (comp.symbol_id.clone(), unit.unit_number);
+                    cache
+                        .units
+                        .entry(key)
+                        .or_insert_with(|| sym.merged_unit(unit.unit_number));
+                }
+            }
+        }
+        for pwr_name in ["GND", "+12V", "-12V"] {
+            let lib_id = format!("power:{pwr_name}");
+            if let Some(sym) = lib.get(&lib_id).cloned() {
+                cache.power.insert(pwr_name.to_string(), sym.merged_unit(1));
+            }
+        }
+        cache.loaded_symbols = seen_syms.len();
+        cache
+    }
+}
+
 #[derive(Debug, Clone)]
 struct UnitGeom {
     component_id: Uuid,
@@ -66,6 +108,7 @@ struct UnitGeom {
     block_id: Option<Uuid>,
     cx: f32,
     cy: f32,
+    rotation_deg: f32,
     half_w: f32,
     half_h: f32,
     pins: Vec<PinGeom>,
@@ -142,6 +185,7 @@ struct PanDragState {
 pub struct HybridCanvasPanel {
     doc: Entity<CircuitDocument>,
     wb: Entity<WorkbenchState>,
+    ki_cache: Rc<KiSymbolCache>,
     camera: Camera,
     did_initial_fit: bool,
     last_bounds: Rc<Cell<Option<Bounds<Pixels>>>>,
@@ -164,6 +208,9 @@ impl HybridCanvasPanel {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> Self {
+        let ki_cache = Rc::new(KiSymbolCache::load_for_circuit(
+            &doc.read(cx).session.circuit,
+        ));
         let new_pin_title_input =
             cx.new(|cx| InputState::new(window, cx).placeholder("Review pin title..."));
         let new_pin_body_input =
@@ -186,6 +233,7 @@ impl HybridCanvasPanel {
         Self {
             doc,
             wb,
+            ki_cache,
             camera: Camera::default(),
             did_initial_fit: false,
             last_bounds: Rc::new(Cell::new(None)),
@@ -212,7 +260,7 @@ impl HybridCanvasPanel {
             return;
         }
         let doc_ref = self.doc.read(cx);
-        let units = build_unit_geoms(&doc_ref.session.circuit, &doc_ref.session.layout);
+        let units = build_unit_geoms(&doc_ref.session.circuit, &doc_ref.session.layout, &self.ki_cache);
         if units.is_empty() {
             return;
         }
@@ -262,7 +310,7 @@ impl HybridCanvasPanel {
                 let doc_ref = self.doc.read(cx);
                 let circuit = &doc_ref.session.circuit;
                 let layout = &doc_ref.session.layout;
-                let units = build_unit_geoms(circuit, layout);
+                let units = build_unit_geoms(circuit, layout, &self.ki_cache);
                 let rpins = build_review_pin_geoms(circuit, layout, &units);
 
                 match sel {
@@ -356,7 +404,7 @@ impl HybridCanvasPanel {
 
     fn hit_test(&self, world_x: f32, world_y: f32, cx: &App) -> Option<HoverTarget> {
         let doc_ref = self.doc.read(cx);
-        let units = build_unit_geoms(&doc_ref.session.circuit, &doc_ref.session.layout);
+        let units = build_unit_geoms(&doc_ref.session.circuit, &doc_ref.session.layout, &self.ki_cache);
         let rpins = build_review_pin_geoms(&doc_ref.session.circuit, &doc_ref.session.layout, &units);
 
         // 1. Review Pins (top layer)
@@ -437,8 +485,8 @@ impl HybridCanvasPanel {
                 .update(cx, |inp, cx| inp.set_value("", window, cx));
             self.overlay = Some(ActiveOverlay::NewReviewPin {
                 world_pos: LayoutPoint {
-                    x: wx as f64,
-                    y: wy as f64,
+                    x: (wx / LAYOUT_SPREAD) as f64,
+                    y: (wy / LAYOUT_SPREAD) as f64,
                 },
                 target,
                 target_label,
@@ -515,8 +563,8 @@ impl HybridCanvasPanel {
                     unit_id,
                     label,
                     start_layout,
-                    grab_dx: wx - start_layout.x as f32,
-                    grab_dy: wy - start_layout.y as f32,
+                    grab_dx: wx - (start_layout.x as f32) * LAYOUT_SPREAD,
+                    grab_dy: wy - (start_layout.y as f32) * LAYOUT_SPREAD,
                     moved: false,
                 });
 
@@ -565,8 +613,8 @@ impl HybridCanvasPanel {
 
         if let Some(drag) = &mut self.unit_drag {
             let (wx, wy) = self.camera.screen_to_world(bounds, event.position);
-            let new_x = ((wx - drag.grab_dx) / 5.0).round() * 5.0;
-            let new_y = ((wy - drag.grab_dy) / 5.0).round() * 5.0;
+            let new_x = (((wx - drag.grab_dx) / LAYOUT_SPREAD) / 5.0).round() * 5.0;
+            let new_y = (((wy - drag.grab_dy) / LAYOUT_SPREAD) / 5.0).round() * 5.0;
             let unit_id = drag.unit_id;
             let rot = drag.start_layout.rotation;
             if (new_x as f64 - drag.start_layout.x).abs() > 0.5
@@ -695,7 +743,7 @@ impl HybridCanvasPanel {
             }
             _ => {
                 // Check if inside a Block region
-                let units = build_unit_geoms(circuit, &doc_ref.session.layout);
+                let units = build_unit_geoms(circuit, &doc_ref.session.layout, &self.ki_cache);
                 for block in &circuit.blocks {
                     if let Some((x0, y0, x1, y1)) = block_bounds(block.id, &units)
                         && wx >= x0
@@ -737,7 +785,7 @@ impl HybridCanvasPanel {
             } => {
                 let doc_ref = self.doc.read(cx);
                 let circuit = &doc_ref.session.circuit;
-                let units = build_unit_geoms(circuit, &doc_ref.session.layout);
+                let units = build_unit_geoms(circuit, &doc_ref.session.layout, &self.ki_cache);
                 let unit_geom = units.iter().find(|u| u.unit_id == unit_id)?;
                 let pin_geom = unit_geom
                     .pins
@@ -967,7 +1015,7 @@ impl HybridCanvasPanel {
                 let doc_ref = self.doc.read(cx);
                 let circuit = &doc_ref.session.circuit;
                 let rpin = circuit.review_pins.iter().find(|p| p.id == rpin_id)?.clone();
-                let units = build_unit_geoms(circuit, &doc_ref.session.layout);
+                let units = build_unit_geoms(circuit, &doc_ref.session.layout, &self.ki_cache);
                 let rpins = build_review_pin_geoms(circuit, &doc_ref.session.layout, &units);
                 let rp_geom = rpins.iter().find(|r| r.id == rpin_id)?;
 
@@ -1112,9 +1160,11 @@ impl HybridCanvasPanel {
                 target,
                 target_label,
             } => {
-                let sp = self
-                    .camera
-                    .world_to_screen(bounds, world_pos.x as f32, world_pos.y as f32);
+                let sp = self.camera.world_to_screen(
+                    bounds,
+                    world_pos.x as f32 * LAYOUT_SPREAD,
+                    world_pos.y as f32 * LAYOUT_SPREAD,
+                );
                 let card_w = 290.0_f32;
                 let card_h = 220.0_f32;
                 let lx: f32 = (sp.x - bounds.origin.x).into();
@@ -1299,6 +1349,8 @@ impl Render for HybridCanvasPanel {
         let hovered = self.hovered.clone();
         let camera = self.camera;
         let bounds_cell = self.last_bounds.clone();
+        let ki_cache = self.ki_cache.clone();
+        let loaded_kicad_count = self.ki_cache.loaded_symbols;
         let font = window.text_style().font();
 
         let overlay_el = self
@@ -1400,10 +1452,20 @@ impl Render for HybridCanvasPanel {
                             ),
                     )
                     .child(
-                        div()
-                            .text_xs()
-                            .text_color(muted)
-                            .child("Scroll: Pan • Cmd+Scroll: Zoom • Drag Unit: Move (1× Cmd+Z) • Click Pin: Wire Popover • Shift+Click: Drop Review Pin"),
+                        h_flex()
+                            .gap_2()
+                            .items_center()
+                            .child(Badge::new().child(if loaded_kicad_count > 0 {
+                                format!("KiCad 10 Symbols ({loaded_kicad_count})")
+                            } else {
+                                "Fallback Symbols".to_string()
+                            }))
+                            .child(
+                                div()
+                                    .text_xs()
+                                    .text_color(muted)
+                                    .child("Scroll: Pan • Cmd+Scroll: Zoom • Drag Unit • Click Pin: Wire"),
+                            ),
                     ),
             )
             // Main interactive canvas + floating occlusion-aware popovers
@@ -1446,6 +1508,7 @@ impl Render for HybridCanvasPanel {
                                             camera,
                                             &circuit,
                                             &layout,
+                                            &ki_cache,
                                             &erc_diags,
                                             &selection,
                                             &hovered,
@@ -1474,6 +1537,7 @@ fn paint_sheet(
     camera: Camera,
     circuit: &Circuit,
     layout: &SheetLayout,
+    ki_cache: &KiSymbolCache,
     erc_diags: &[ErcDiagnostic],
     selection: &Selection,
     hovered: &Option<HoverTarget>,
@@ -1485,7 +1549,15 @@ fn paint_sheet(
     window: &mut Window,
     cx: &mut App,
 ) {
-    let units = build_unit_geoms(circuit, layout);
+    // Authentic KiCad schematic paper / dark canvas background
+    let canvas_bg = if is_dark {
+        hsla(0.61, 0.16, 0.12, 1.0)
+    } else {
+        hsla(0.12, 0.20, 0.98, 1.0)
+    };
+    window.paint_quad(fill(bounds, canvas_bg));
+
+    let units = build_unit_geoms(circuit, layout, ki_cache);
     let rpins = build_review_pin_geoms(circuit, layout, &units);
 
     // Determine highlighted Net (from Selection or Hover)
@@ -1716,16 +1788,27 @@ fn paint_sheet(
         }
     }
 
-    // 4. Units, Symbols, Pins, Power Rail flags, and ERC badges
+    // 4. Units, KiCad 10 Vector Symbols, Pins, Real KiCad Power Symbols, and ERC badges
+    // Authentic KiCad Eeschema palette: maroon #840000 outlines + pale cream #FFFFC2 fills in Light mode
     let sym_bg = if is_dark {
-        hsla(0.60, 0.14, 0.16, 0.95)
+        hsla(0.61, 0.16, 0.18, 0.96)
     } else {
-        hsla(0.0, 0.0, 0.98, 0.96)
+        hsla(0.16, 0.95, 0.89, 0.96)
     };
     let sym_stroke = if is_dark {
-        hsla(0.56, 0.25, 0.72, 1.0)
+        hsla(0.09, 0.72, 0.66, 1.0)
     } else {
-        hsla(0.60, 0.30, 0.28, 1.0)
+        hsla(0.0, 0.95, 0.27, 1.0)
+    };
+    let refdes_col = if is_dark {
+        fg
+    } else {
+        hsla(0.0, 0.85, 0.30, 1.0)
+    };
+    let value_col = if is_dark {
+        hsla(0.58, 0.72, 0.72, 0.92)
+    } else {
+        hsla(0.66, 0.85, 0.32, 0.92)
     };
 
     for u in &units {
@@ -1761,26 +1844,36 @@ fn paint_sheet(
             sym_stroke
         };
 
-        paint_unit_symbol(bounds, camera, u, sym_bg, stroke_col, is_selected, is_dark, window);
+        paint_unit_symbol(
+            bounds,
+            camera,
+            u,
+            ki_cache.units.get(&(u.symbol_id.clone(), u.unit_number)),
+            sym_bg,
+            stroke_col,
+            is_selected,
+            is_dark,
+            window,
+        );
 
-        // Unit refdes & value labels (compact, centered above/below body)
+        // Unit refdes & value labels (KiCad maroon refdes + navy value)
         let top_pt = camera.world_to_screen(bounds, u.cx - u.half_w, u.cy - u.half_h - 11.0);
         paint_label(
             &u.label,
             top_pt,
             (9.5 * camera.zoom).clamp(8.0, 13.0),
-            if is_selected { primary } else { fg },
+            if is_selected { primary } else { refdes_col },
             font,
             window,
             cx,
         );
-        if is_selected || is_hovered || camera.zoom >= 1.15 {
+        if is_selected || is_hovered || camera.zoom >= 0.95 {
             let bot_pt = camera.world_to_screen(bounds, u.cx - u.half_w, u.cy + u.half_h + 2.0);
             paint_label(
                 &u.value,
                 bot_pt,
-                (8.0 * camera.zoom).clamp(7.0, 10.5),
-                muted,
+                (8.2 * camera.zoom).clamp(7.0, 10.8),
+                value_col,
                 font,
                 window,
                 cx,
@@ -1837,7 +1930,7 @@ fn paint_sheet(
             };
             paint_filled_circle(p_screen, radius, pin_col, window);
 
-            // Power rail / GND flag placed cleanly OUTSIDE the pin away from symbol body
+            // Real KiCad Power Symbol (GND / +12V / -12V) or compact rail flag placed cleanly OUTSIDE pin
             if let PinState::Connected { net_id } = p.state
                 && let Some(net) = net_map.get(&net_id)
                 && (net.is_power_rail
@@ -1848,40 +1941,72 @@ fn paint_sheet(
                 let rail_col = if is_hl {
                     hsla(0.13, 0.95, 0.58, 1.0)
                 } else if net.name.starts_with('+') {
-                    hsla(0.0, 0.78, 0.54, 0.92)
+                    hsla(0.0, 0.85, 0.42, 0.95)
                 } else if net.name.starts_with('-') {
-                    hsla(0.58, 0.78, 0.56, 0.92)
+                    hsla(0.60, 0.80, 0.48, 0.95)
                 } else {
-                    hsla(0.38, 0.55, 0.44, 0.85)
+                    hsla(0.38, 0.65, 0.34, 0.92)
                 };
-                // Shorten verbose rail names at low zoom; show full name when zoomed/highlighted
-                let short_lbl: &str = if is_hl || pin_sel || pin_hov || camera.zoom >= 1.35 {
-                    net.name.as_str()
-                } else if net.name.eq_ignore_ascii_case("GND") {
-                    "⏚"
+
+                // Render authentic KiCad power:GND / power:+12V / power:-12V geometry if available
+                let pwr_key = if net.name.eq_ignore_ascii_case("GND") {
+                    Some("GND")
                 } else if net.name == "+12V" {
-                    "+12V"
+                    Some("+12V")
                 } else if net.name == "-12V" {
-                    "-12V"
-                } else if net.name.starts_with('+') {
-                    "+12*"
+                    Some("-12V")
                 } else {
-                    "-12*"
+                    None
                 };
-                let dx_dir = p.wx - p.stub_x;
-                let dy_dir = p.wy - p.stub_y;
-                let fs = (7.8 * camera.zoom).clamp(7.0, 10.5);
-                let est_w = short_lbl.len() as f32 * fs * 0.58;
-                let lbl_pos = if dx_dir < -0.5 {
-                    point(p_screen.x - px(est_w + 4.0), p_screen.y - px(fs * 0.55))
-                } else if dx_dir > 0.5 {
-                    point(p_screen.x + px(4.0), p_screen.y - px(fs * 0.55))
-                } else if dy_dir < -0.5 {
-                    point(p_screen.x - px(est_w * 0.5), p_screen.y - px(fs + 4.0))
-                } else {
-                    point(p_screen.x - px(est_w * 0.5), p_screen.y + px(4.0))
-                };
-                paint_label(short_lbl, lbl_pos, fs, rail_col, font, window, cx);
+                if let Some(key) = pwr_key
+                    && let Some(ki_pwr) = ki_cache.power.get(key)
+                {
+                    paint_ki_graphics(
+                        bounds,
+                        camera,
+                        p.wx,
+                        p.wy,
+                        0.0,
+                        KICAD_MM_TO_WORLD * 0.85,
+                        &ki_pwr.graphics,
+                        sym_bg,
+                        rail_col,
+                        1.15,
+                        window,
+                    );
+                }
+
+                // Show text label for non-GND rails, or GND when hovered/selected
+                let show_text = !net.name.eq_ignore_ascii_case("GND")
+                    || is_hl
+                    || pin_sel
+                    || pin_hov;
+                if show_text {
+                    let short_lbl: &str = if is_hl || pin_sel || pin_hov || camera.zoom >= 1.25 {
+                        net.name.as_str()
+                    } else if net.name == "+12V" || net.name == "-12V" || net.name == "GND" {
+                        net.name.as_str()
+                    } else if net.name.starts_with('+') {
+                        "+12*"
+                    } else {
+                        "-12*"
+                    };
+                    let dx_dir = p.wx - p.stub_x;
+                    let dy_dir = p.wy - p.stub_y;
+                    let fs = (7.8 * camera.zoom).clamp(7.0, 10.5);
+                    let est_w = short_lbl.len() as f32 * fs * 0.58;
+                    let offset = if pwr_key.is_some() { 11.0 * camera.zoom } else { 4.0 };
+                    let lbl_pos = if dx_dir < -0.5 {
+                        point(p_screen.x - px(est_w + 5.0), p_screen.y - px(fs * 0.55))
+                    } else if dx_dir > 0.5 {
+                        point(p_screen.x + px(5.0), p_screen.y - px(fs * 0.55))
+                    } else if dy_dir < -0.5 {
+                        point(p_screen.x - px(est_w * 0.5), p_screen.y - px(fs + offset))
+                    } else {
+                        point(p_screen.x - px(est_w * 0.5), p_screen.y + px(offset))
+                    };
+                    paint_label(short_lbl, lbl_pos, fs, rail_col, font, window, cx);
+                }
             }
 
             // Pin number ONLY when hovered/selected or zoomed way in
@@ -1978,50 +2103,48 @@ fn paint_unit_symbol(
     bounds: Bounds<Pixels>,
     camera: Camera,
     u: &UnitGeom,
+    ki_unit: Option<&KiUnitGraphics>,
     fill_col: Hsla,
     stroke_col: Hsla,
     is_selected: bool,
     is_dark: bool,
     window: &mut Window,
 ) {
+    // Primary path: render authentic KiCad 10 `.kicad_sym` vector primitives!
+    if let Some(ki) = ki_unit
+        && !ki.graphics.is_empty()
+    {
+        let width_mul = if is_selected { 1.7 } else { 1.15 };
+        paint_ki_graphics(
+            bounds,
+            camera,
+            u.cx,
+            u.cy,
+            u.rotation_deg,
+            KICAD_MM_TO_WORLD,
+            &ki.graphics,
+            fill_col,
+            stroke_col,
+            width_mul,
+            window,
+        );
+        if is_selected {
+            let p0 = camera.world_to_screen(bounds, u.cx - u.half_w - 3.0, u.cy - u.half_h - 3.0);
+            let p1 = camera.world_to_screen(bounds, u.cx + u.half_w + 3.0, u.cy + u.half_h + 3.0);
+            window.paint_quad(PaintQuad {
+                bounds: Bounds::from_corners(p0, p1),
+                corner_radii: Corners::all(px(3.0)),
+                background: hsla(0.0, 0.0, 0.0, 0.0).into(),
+                border_widths: Edges::all(px(1.5)),
+                border_color: stroke_col.opacity(0.65),
+                border_style: BorderStyle::Solid,
+            });
+        }
+        return;
+    }
+
+    // Fallback when KiCad symbol libraries are unavailable (or U1E power-only unit with no body graphics)
     let sw = (if is_selected { 2.4 } else { 1.5 } * camera.zoom).clamp(1.2, 3.5);
-
-    // Op-amp triangle for TL074 units 1..=4
-    if u.symbol_id.contains("TL074") && u.unit_number <= 4 {
-        let p_tl = camera.world_to_screen(bounds, u.cx - u.half_w, u.cy - u.half_h);
-        let p_bl = camera.world_to_screen(bounds, u.cx - u.half_w, u.cy + u.half_h);
-        let p_apex = camera.world_to_screen(bounds, u.cx + u.half_w, u.cy);
-
-        let mut fill_pb = PathBuilder::fill();
-        fill_pb.move_to(p_tl);
-        fill_pb.line_to(p_apex);
-        fill_pb.line_to(p_bl);
-        fill_pb.close();
-        if let Ok(path) = fill_pb.build() {
-            window.paint_path(path, fill_col);
-        }
-
-        let mut stroke_pb = PathBuilder::stroke(px(sw));
-        stroke_pb.move_to(p_tl);
-        stroke_pb.line_to(p_apex);
-        stroke_pb.line_to(p_bl);
-        stroke_pb.line_to(p_tl);
-        if let Ok(path) = stroke_pb.build() {
-            window.paint_path(path, stroke_col);
-        }
-        return;
-    }
-
-    // Test point circle
-    if u.symbol_id.contains("TestPoint") {
-        let sp = camera.world_to_screen(bounds, u.cx, u.cy);
-        let r = (10.0 * camera.zoom).clamp(6.0, 18.0);
-        paint_filled_circle(sp, r, fill_col, window);
-        paint_stroked_circle(sp, r, sw, stroke_col, window);
-        return;
-    }
-
-    // Power unit U1E or generic/passive body box
     let p0 = camera.world_to_screen(bounds, u.cx - u.half_w, u.cy - u.half_h);
     let p1 = camera.world_to_screen(bounds, u.cx + u.half_w, u.cy + u.half_h);
     let rect = Bounds::from_corners(p0, p1);
@@ -2029,7 +2152,7 @@ fn paint_unit_symbol(
         if is_dark {
             hsla(0.08, 0.35, 0.18, 0.95)
         } else {
-            hsla(0.10, 0.60, 0.92, 0.96)
+            hsla(0.16, 0.95, 0.89, 0.96)
         }
     } else {
         fill_col
@@ -2042,21 +2165,210 @@ fn paint_unit_symbol(
         border_color: stroke_col,
         border_style: BorderStyle::Solid,
     });
+}
 
-    // Subtle diode triangle inside diode box
-    if u.symbol_id.contains(":D") || u.symbol_id.contains("BAT54") {
-        let dl = camera.world_to_screen(bounds, u.cx - 6.0, u.cy - 6.0);
-        let db = camera.world_to_screen(bounds, u.cx - 6.0, u.cy + 6.0);
-        let dr = camera.world_to_screen(bounds, u.cx + 6.0, u.cy);
-        let mut pb = PathBuilder::stroke(px((1.2 * camera.zoom).clamp(1.0, 2.2)));
-        pb.move_to(dl);
-        pb.line_to(dr);
-        pb.line_to(db);
-        pb.line_to(dl);
-        if let Ok(path) = pb.build() {
-            window.paint_path(path, stroke_col);
+fn ki_to_world(cx: f32, cy: f32, rot_deg: f32, scale: f32, kx: f32, ky: f32) -> (f32, f32) {
+    let rad = rot_deg.to_radians();
+    let (s, c) = rad.sin_cos();
+    let rx = kx * c - ky * s;
+    let ry = kx * s + ky * c;
+    // KiCad symbol +Y is up; screen/world +Y is down.
+    (cx + rx * scale, cy - ry * scale)
+}
+
+#[allow(clippy::too_many_arguments)]
+fn paint_ki_graphics(
+    bounds: Bounds<Pixels>,
+    camera: Camera,
+    cx: f32,
+    cy: f32,
+    rot_deg: f32,
+    scale: f32,
+    graphics: &[KiGraphic],
+    fill_col: Hsla,
+    stroke_col: Hsla,
+    width_mul: f32,
+    window: &mut Window,
+) {
+    for g in graphics {
+        match g {
+            KiGraphic::Polyline { pts, width, fill } => {
+                if pts.len() < 2 {
+                    continue;
+                }
+                let screen_pts: Vec<Point<Pixels>> = pts
+                    .iter()
+                    .map(|&(kx, ky)| {
+                        let (wx, wy) = ki_to_world(cx, cy, rot_deg, scale, kx, ky);
+                        camera.world_to_screen(bounds, wx, wy)
+                    })
+                    .collect();
+
+                if *fill != FillKind::None && screen_pts.len() >= 3 {
+                    let fcol = if *fill == FillKind::Outline {
+                        stroke_col
+                    } else {
+                        fill_col
+                    };
+                    let mut pb = PathBuilder::fill();
+                    pb.move_to(screen_pts[0]);
+                    for &pt in &screen_pts[1..] {
+                        pb.line_to(pt);
+                    }
+                    pb.close();
+                    if let Ok(path) = pb.build() {
+                        window.paint_path(path, fcol);
+                    }
+                }
+
+                let sw = (*width * scale * camera.zoom * width_mul).clamp(1.1, 3.6);
+                let mut pb = PathBuilder::stroke(px(sw));
+                pb.move_to(screen_pts[0]);
+                for &pt in &screen_pts[1..] {
+                    pb.line_to(pt);
+                }
+                if let Ok(path) = pb.build() {
+                    window.paint_path(path, stroke_col);
+                }
+            }
+            KiGraphic::Rectangle {
+                x0,
+                y0,
+                x1,
+                y1,
+                width,
+                fill,
+            } => {
+                let corners_ki = [(*x0, *y0), (*x1, *y0), (*x1, *y1), (*x0, *y1)];
+                let spts: Vec<Point<Pixels>> = corners_ki
+                    .iter()
+                    .map(|&(kx, ky)| {
+                        let (wx, wy) = ki_to_world(cx, cy, rot_deg, scale, kx, ky);
+                        camera.world_to_screen(bounds, wx, wy)
+                    })
+                    .collect();
+                if *fill != FillKind::None {
+                    let fcol = if *fill == FillKind::Outline {
+                        stroke_col
+                    } else {
+                        fill_col
+                    };
+                    let mut pb = PathBuilder::fill();
+                    pb.move_to(spts[0]);
+                    for &pt in &spts[1..] {
+                        pb.line_to(pt);
+                    }
+                    pb.close();
+                    if let Ok(path) = pb.build() {
+                        window.paint_path(path, fcol);
+                    }
+                }
+                let sw = (*width * scale * camera.zoom * width_mul).clamp(1.1, 3.6);
+                let mut pb = PathBuilder::stroke(px(sw));
+                pb.move_to(spts[0]);
+                for &pt in &spts[1..] {
+                    pb.line_to(pt);
+                }
+                pb.line_to(spts[0]);
+                if let Ok(path) = pb.build() {
+                    window.paint_path(path, stroke_col);
+                }
+            }
+            KiGraphic::Circle {
+                cx: kx,
+                cy: ky,
+                radius,
+                width,
+                fill,
+            } => {
+                let (wx, wy) = ki_to_world(cx, cy, rot_deg, scale, *kx, *ky);
+                let sp = camera.world_to_screen(bounds, wx, wy);
+                let r = (*radius * scale * camera.zoom).max(1.5);
+                if *fill != FillKind::None {
+                    let fcol = if *fill == FillKind::Outline {
+                        stroke_col
+                    } else {
+                        fill_col
+                    };
+                    paint_filled_circle(sp, r, fcol, window);
+                }
+                let sw = (*width * scale * camera.zoom * width_mul).clamp(1.1, 3.6);
+                paint_stroked_circle(sp, r, sw, stroke_col, window);
+            }
+            KiGraphic::Arc {
+                start,
+                mid,
+                end,
+                width,
+                fill: _,
+            } => {
+                let arc_pts = sample_3pt_arc(*start, *mid, *end, 12);
+                let spts: Vec<Point<Pixels>> = arc_pts
+                    .iter()
+                    .map(|&(kx, ky)| {
+                        let (wx, wy) = ki_to_world(cx, cy, rot_deg, scale, kx, ky);
+                        camera.world_to_screen(bounds, wx, wy)
+                    })
+                    .collect();
+                if spts.len() >= 2 {
+                    let sw = (*width * scale * camera.zoom * width_mul).clamp(1.1, 3.6);
+                    let mut pb = PathBuilder::stroke(px(sw));
+                    pb.move_to(spts[0]);
+                    for &pt in &spts[1..] {
+                        pb.line_to(pt);
+                    }
+                    if let Ok(path) = pb.build() {
+                        window.paint_path(path, stroke_col);
+                    }
+                }
+            }
         }
     }
+}
+
+/// Sample a KiCad 3-point circular arc `(start, mid, end)` into `segs` polyline points.
+fn sample_3pt_arc(
+    p1: (f32, f32),
+    p2: (f32, f32),
+    p3: (f32, f32),
+    segs: usize,
+) -> Vec<(f32, f32)> {
+    let (x1, y1) = p1;
+    let (x2, y2) = p2;
+    let (x3, y3) = p3;
+    let d = 2.0 * (x1 * (y2 - y3) + x2 * (y3 - y1) + x3 * (y1 - y2));
+    if d.abs() < 1e-5 {
+        return vec![p1, p2, p3];
+    }
+    let ux = ((x1 * x1 + y1 * y1) * (y2 - y3)
+        + (x2 * x2 + y2 * y2) * (y3 - y1)
+        + (x3 * x3 + y3 * y3) * (y1 - y2))
+        / d;
+    let uy = ((x1 * x1 + y1 * y1) * (x3 - x2)
+        + (x2 * x2 + y2 * y2) * (x1 - x3)
+        + (x3 * x3 + y3 * y3) * (x2 - x1))
+        / d;
+    let r = ((x1 - ux).powi(2) + (y1 - uy).powi(2)).sqrt();
+    let a1 = (y1 - uy).atan2(x1 - ux);
+    let a2 = (y2 - uy).atan2(x2 - ux);
+    let a3 = (y3 - uy).atan2(x3 - ux);
+
+    let norm = |a: f32| a.rem_euclid(std::f32::consts::TAU);
+    let d12 = norm(a2 - a1);
+    let d13 = norm(a3 - a1);
+    let sweep = if d12 < d13 {
+        d13
+    } else {
+        d13 - std::f32::consts::TAU
+    };
+
+    let mut out = Vec::with_capacity(segs + 1);
+    for i in 0..=segs {
+        let t = i as f32 / segs as f32;
+        let a = a1 + sweep * t;
+        out.push((ux + r * a.cos(), uy + r * a.sin()));
+    }
+    out
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -2204,20 +2516,96 @@ fn paint_pill_label(
     let _ = shaped.paint(origin, px(font_size * 1.25), TextAlign::Left, None, window, cx);
 }
 
-fn build_unit_geoms(circuit: &Circuit, layout: &SheetLayout) -> Vec<UnitGeom> {
+fn build_unit_geoms(
+    circuit: &Circuit,
+    layout: &SheetLayout,
+    ki_cache: &KiSymbolCache,
+) -> Vec<UnitGeom> {
     let mut out = Vec::new();
     let mut fallback_idx = 0usize;
 
     for comp in &circuit.components {
         for unit in &comp.units {
-            let (cx, cy) = if let Some(lu) = layout.units.get(&unit.id) {
-                (lu.x as f32, lu.y as f32)
+            let (cx, cy, rotation_deg) = if let Some(lu) = layout.units.get(&unit.id) {
+                (
+                    lu.x as f32 * LAYOUT_SPREAD,
+                    lu.y as f32 * LAYOUT_SPREAD,
+                    lu.rotation as f32,
+                )
             } else {
                 let col = (fallback_idx % 8) as f32;
                 let row = (fallback_idx / 8) as f32;
                 fallback_idx += 1;
-                (120.0 + col * 140.0, 120.0 + row * 100.0)
+                (
+                    (120.0 + col * 140.0) * LAYOUT_SPREAD,
+                    (120.0 + row * 100.0) * LAYOUT_SPREAD,
+                    0.0,
+                )
             };
+
+            if let Some(ki) = ki_cache.units.get(&(comp.symbol_id.clone(), unit.unit_number))
+                && !ki.pins.is_empty()
+            {
+                let mut min_wx = f32::MAX;
+                let mut max_wx = f32::MIN;
+                let mut min_wy = f32::MAX;
+                let mut max_wy = f32::MIN;
+                for &(kx, ky) in &[
+                    (ki.min_x, ki.min_y),
+                    (ki.max_x, ki.min_y),
+                    (ki.max_x, ki.max_y),
+                    (ki.min_x, ki.max_y),
+                ] {
+                    let (wx, wy) = ki_to_world(cx, cy, rotation_deg, KICAD_MM_TO_WORLD, kx, ky);
+                    min_wx = min_wx.min(wx);
+                    max_wx = max_wx.max(wx);
+                    min_wy = min_wy.min(wy);
+                    max_wy = max_wy.max(wy);
+                }
+                let half_w = ((max_wx - min_wx) * 0.5).max(10.0);
+                let half_h = ((max_wy - min_wy) * 0.5).max(10.0);
+
+                let mut pins = Vec::with_capacity(unit.pins.len());
+                for p in &unit.pins {
+                    if let Some(kp) = ki.pins.iter().find(|kp| kp.number == p.number) {
+                        let (wx, wy) =
+                            ki_to_world(cx, cy, rotation_deg, KICAD_MM_TO_WORLD, kp.x, kp.y);
+                        let (bx, by) = kp.body_end();
+                        let (stub_x, stub_y) =
+                            ki_to_world(cx, cy, rotation_deg, KICAD_MM_TO_WORLD, bx, by);
+                        pins.push(PinGeom {
+                            component_id: comp.id,
+                            unit_id: unit.id,
+                            pin_number: p.number.clone(),
+                            pin_name: p.name.clone(),
+                            state: p.state.clone(),
+                            wx,
+                            wy,
+                            stub_x,
+                            stub_y,
+                        });
+                    }
+                }
+
+                out.push(UnitGeom {
+                    component_id: comp.id,
+                    unit_id: unit.id,
+                    unit_number: unit.unit_number,
+                    refdes: comp.refdes.clone(),
+                    label: unit_display_label(comp, unit),
+                    value: comp.value.clone(),
+                    symbol_id: comp.symbol_id.clone(),
+                    bucket: comp.assembly_bucket,
+                    block_id: unit.block_id,
+                    cx,
+                    cy,
+                    rotation_deg,
+                    half_w,
+                    half_h,
+                    pins,
+                });
+                continue;
+            }
 
             let (half_w, half_h) = if comp.symbol_id.contains("TL074") && unit.unit_number <= 4 {
                 (22.0, 19.0)
@@ -2354,6 +2742,7 @@ fn build_unit_geoms(circuit: &Circuit, layout: &SheetLayout) -> Vec<UnitGeom> {
                 block_id: unit.block_id,
                 cx,
                 cy,
+                rotation_deg,
                 half_w,
                 half_h,
                 pins,
@@ -2372,7 +2761,7 @@ fn build_review_pin_geoms(
     let mut out = Vec::new();
     for (idx, rp) in circuit.review_pins.iter().enumerate() {
         let (wx, wy) = if let Some(pt) = layout.review_pins.get(&rp.id) {
-            (pt.x as f32, pt.y as f32)
+            (pt.x as f32 * LAYOUT_SPREAD, pt.y as f32 * LAYOUT_SPREAD)
         } else {
             auto_anchor_review_pin(rp, units, idx)
         };
