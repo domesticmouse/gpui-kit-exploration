@@ -1,0 +1,210 @@
+symbols:
+  Amplifier_Operational:TL074:
+    lib_id: Amplifier_Operational:TL074
+    description: Quad Low-Noise JFET-Input Operational Amplifiers, DIP-14/SOIC-14
+    extends_from: LM2902
+    units:
+    - unit_number: 1
+      suffix: A
+      pins:
+      - number: '1'
+        name: OUT
+        electrical_type: output
+      - number: '2'
+        name: '-'
+        electrical_type: input
+      - number: '3'
+        name: +
+        electrical_type: input
+    - unit_number: 2
+      suffix: B
+      pins:
+      - number: '5'
+        name: +
+        electrical_type: input
+      - number: '6'
+        name: '-'
+        electrical_type: input
+      - number: '7'
+        name: OUT
+        electrical_type: output
+    - unit_number: 3
+      suffix: C
+      pins:
+      - number: '8'
+        name: OUT
+        electrical_type: output
+      - number: '9'
+        name: '-'
+        electrical_type: input
+      - number: '10'
+        name: +
+        electrical_type: input
+    - unit_number: 4
+      suffix: D
+      pins:
+      - number: '12'
+        name: +
+        electrical_type: input
+      - number: '13'
+        name: '-'
+        electrical_type: input
+      - number: '14'
+        name: OUT
+        electrical_type: output
+    - unit_number: 5
+      suffix: E
+      pins:
+      - number: '4'
+        name: V+
+        electrical_type: power_in
+      - number: '11'
+        name: V-
+        electrical_type: power_in
+  Connector:TestPoint:
+    lib_id: Connector:TestPoint
+    description: Test point
+    units:
+    - unit_number: 1
+      suffix: ''
+      pins:
+      - number: '1'
+        name: '1'
+        electrical_type: passive
+  Connector_Audio:AudioJack2_SwitchT:
+    lib_id: Connector_Audio:AudioJack2_SwitchT
+    description: Audio Jack, 2 Poles (Mono / TS), Switched T Pole (Normalling)
+    units:
+    - unit_number: 1
+      suffix: ''
+      pins:
+      - number: S
+        name: Sleeve
+        electrical_type: passive
+      - number: T
+        name: Tip
+        electrical_type: passive
+      - number: TN
+        name: Tip_Norm
+        electrical_type: passive
+  Connector_Generic:Conn_02x05_Odd_Even:
+    lib_id: Connector_Generic:Conn_02x05_Odd_Even
+    description: Generic connector, double row, 02x05, odd/even pin numbering scheme
+    units:
+    - unit_number: 1
+      suffix: ''
+      pins:
+      - number: '1'
+        name: Pin_1
+        electrical_type: passive
+      - number: '2'
+        name: Pin_2
+        electrical_type: passive
+      - number: '3'
+        name: Pin_3
+        electrical_type: passive
+      - number: '4'
+        name: Pin_4
+        electrical_type: passive
+      - number: '5'
+        name: Pin_5
+        electrical_type: passive
+      - number: '6'
+        name: Pin_6
+        electrical_type: passive
+      - number: '7'
+        name: Pin_7
+        electrical_type: passive
+      - number: '8'
+        name: Pin_8
+        electrical_type: passive
+      - number: '9'
+        name: Pin_9
+        electrical_type: passive
+      - number: '10'
+        name: Pin_10
+        electrical_type: passive
+  Device:C:
+    lib_id: Device:C
+    description: Unpolarized capacitor
+    units:
+    - unit_number: 1
+      suffix: ''
+      pins:
+      - number: '1'
+        name: ''
+        electrical_type: passive
+      - number: '2'
+        name: ''
+        electrical_type: passive
+  Device:C_Polarized:
+    lib_id: Device:C_Polarized
+    description: Polarized capacitor
+    units:
+    - unit_number: 1
+      suffix: ''
+      pins:
+      - number: '1'
+        name: +
+        electrical_type: passive
+      - number: '2'
+        name: '-'
+        electrical_type: passive
+  Device:D_Schottky:
+    lib_id: Device:D_Schottky
+    description: Schottky diode
+    units:
+    - unit_number: 1
+      suffix: ''
+      pins:
+      - number: '1'
+        name: K
+        electrical_type: passive
+      - number: '2'
+        name: A
+        electrical_type: passive
+  Device:R:
+    lib_id: Device:R
+    description: Resistor
+    units:
+    - unit_number: 1
+      suffix: ''
+      pins:
+      - number: '1'
+        name: ''
+        electrical_type: passive
+      - number: '2'
+        name: ''
+        electrical_type: passive
+  Device:R_Potentiometer:
+    lib_id: Device:R_Potentiometer
+    description: Potentiometer
+    units:
+    - unit_number: 1
+      suffix: ''
+      pins:
+      - number: '1'
+        name: '1'
+        electrical_type: passive
+      - number: '2'
+        name: '2'
+        electrical_type: passive
+      - number: '3'
+        name: '3'
+        electrical_type: passive
+  Diode:BAT54S:
+    lib_id: Diode:BAT54S
+    description: Schottky barrier diode, series pair, SOT-23
+    units:
+    - unit_number: 1
+      suffix: ''
+      pins:
+      - number: '1'
+        name: A1
+        electrical_type: passive
+      - number: '2'
+        name: K2
+        electrical_type: passive
+      - number: '3'
+        name: K1/A2
+        electrical_type: passive

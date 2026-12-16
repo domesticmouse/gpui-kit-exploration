@@ -1,0 +1,1212 @@
+id: fa5070c0-c40f-5921-8da9-640833124d2a
+name: Envelope Follower U1 Front-End Slice
+revision: 1
+blocks:
+- id: 3c140111-4985-51aa-8add-cc1346433938
+  name: power_supply
+  description: Eurorack ±12V power entry, Schottky polarity protection, RC filter, and U1 decoupling
+- id: ff1d26b8-a287-5110-af13-8bee7d94918d
+  name: input_preamp
+  description: AC-coupled ×2.00 non-inverting input preamp with 100k gain attenuator (U1A)
+- id: 7961eec6-dc47-59fc-b61e-2331403c4fc5
+  name: precision_fwr
+  description: Precision full-wave rectifier using BAT54S dual Schottky and matched 0.1% resistors (U1B, U1C)
+- id: b70e3027-fb8e-5ec9-8c88-49ea38478f78
+  name: rect_output
+  description: Unity-gain output buffer (U1D) driving 1k protection resistor and RECT OUT jack
+- id: 6e107a2a-384c-5ece-9c36-b1bec1d68e6f
+  name: test_points
+  description: DNP bring-up test points for rails and key analog nodes
+components:
+- id: 59656af9-811e-52e0-8a2d-444e03f57c7b
+  refdes: U1
+  value: TL074HIDR
+  symbol_id: Amplifier_Operational:TL074
+  footprint: Package_SO:SOIC-14_3.9x8.7mm_P1.27mm
+  assembly_bucket: extended_smd
+  lcsc: C2878713
+  mpn: TL074HIDR
+  manufacturer: Texas Instruments
+  silkscreen: U1
+  notes: Quad JFET-input op-amp; 5-unit symbol extending LM2902
+  units:
+  - id: 20be6ec5-cef9-55c3-a52b-deb454c5b89b
+    unit_number: 1
+    suffix: A
+    block_id: ff1d26b8-a287-5110-af13-8bee7d94918d
+    pins:
+    - number: '1'
+      name: OUT
+      electrical_type: output
+      state:
+        kind: connected
+        net_id: 750b2848-18e8-514c-8f22-7987b91720e9
+    - number: '2'
+      name: '-'
+      electrical_type: input
+      state:
+        kind: connected
+        net_id: daf5f46d-b1b1-5caa-a1b2-4473d444aa98
+    - number: '3'
+      name: +
+      electrical_type: input
+      state:
+        kind: connected
+        net_id: 562363d5-434b-5d8d-9aab-59fd6b9d4bda
+  - id: 68b9bab0-e51d-5d5e-8180-a659837215bd
+    unit_number: 2
+    suffix: B
+    block_id: 7961eec6-dc47-59fc-b61e-2331403c4fc5
+    pins:
+    - number: '5'
+      name: +
+      electrical_type: input
+      state:
+        kind: connected
+        net_id: ed7b4b2b-b127-5510-bbae-b5fa0aa7ae4a
+    - number: '6'
+      name: '-'
+      electrical_type: input
+      state:
+        kind: connected
+        net_id: eb4725f6-852e-55b3-914e-a29ee23a6ece
+    - number: '7'
+      name: OUT
+      electrical_type: output
+      state:
+        kind: connected
+        net_id: 80a5d4be-90f1-5e7d-bda5-c552d3cea01f
+  - id: 2d12bdad-e882-5e47-9e58-73c6c1d1347b
+    unit_number: 3
+    suffix: C
+    block_id: 7961eec6-dc47-59fc-b61e-2331403c4fc5
+    pins:
+    - number: '8'
+      name: OUT
+      electrical_type: output
+      state:
+        kind: connected
+        net_id: 29525907-557d-5cf7-b575-2b83f285acad
+    - number: '9'
+      name: '-'
+      electrical_type: input
+      state:
+        kind: connected
+        net_id: 11eb3c81-3ea4-560a-8406-7f694a247c66
+    - number: '10'
+      name: +
+      electrical_type: input
+      state:
+        kind: connected
+        net_id: ed7b4b2b-b127-5510-bbae-b5fa0aa7ae4a
+  - id: 9dedbcb5-9454-5798-a244-868fe948508c
+    unit_number: 4
+    suffix: D
+    block_id: b70e3027-fb8e-5ec9-8c88-49ea38478f78
+    pins:
+    - number: '12'
+      name: +
+      electrical_type: input
+      state:
+        kind: connected
+        net_id: 29525907-557d-5cf7-b575-2b83f285acad
+    - number: '13'
+      name: '-'
+      electrical_type: input
+      state:
+        kind: connected
+        net_id: c42ff53e-df63-59c8-82e6-5060509766d9
+    - number: '14'
+      name: OUT
+      electrical_type: output
+      state:
+        kind: connected
+        net_id: c42ff53e-df63-59c8-82e6-5060509766d9
+  - id: 36a61fba-a517-501f-ac06-c1b13ecef676
+    unit_number: 5
+    suffix: E
+    block_id: 3c140111-4985-51aa-8add-cc1346433938
+    pins:
+    - number: '4'
+      name: V+
+      electrical_type: power_in
+      state:
+        kind: connected
+        net_id: becf3e90-774c-5968-9a56-c7a17f2076a1
+    - number: '11'
+      name: V-
+      electrical_type: power_in
+      state:
+        kind: connected
+        net_id: 58797ae9-2ccf-5197-882a-757864832f69
+- id: 626bc044-d411-5c53-a776-7638a2227886
+  refdes: J_PWR
+  value: Eurorack 2x5
+  symbol_id: Connector_Generic:Conn_02x05_Odd_Even
+  footprint: Connector_IDC:IDC-Header_2x05_P2.54mm_Vertical
+  assembly_bucket: manual_tht
+  mpn: DC3-10P
+  silkscreen: J_PWR
+  units:
+  - id: ebcbda98-1f3c-5889-a18b-4b892752a6f5
+    unit_number: 1
+    suffix: ''
+    block_id: 3c140111-4985-51aa-8add-cc1346433938
+    pins:
+    - number: '1'
+      name: Pin_1
+      electrical_type: passive
+      state:
+        kind: connected
+        net_id: 14fd2576-0a13-5ba4-99c6-7132e34a4526
+    - number: '2'
+      name: Pin_2
+      electrical_type: passive
+      state:
+        kind: connected
+        net_id: 14fd2576-0a13-5ba4-99c6-7132e34a4526
+    - number: '3'
+      name: Pin_3
+      electrical_type: passive
+      state:
+        kind: connected
+        net_id: ed7b4b2b-b127-5510-bbae-b5fa0aa7ae4a
+    - number: '4'
+      name: Pin_4
+      electrical_type: passive
+      state:
+        kind: connected
+        net_id: ed7b4b2b-b127-5510-bbae-b5fa0aa7ae4a
+    - number: '5'
+      name: Pin_5
+      electrical_type: passive
+      state:
+        kind: connected
+        net_id: ed7b4b2b-b127-5510-bbae-b5fa0aa7ae4a
+    - number: '6'
+      name: Pin_6
+      electrical_type: passive
+      state:
+        kind: connected
+        net_id: ed7b4b2b-b127-5510-bbae-b5fa0aa7ae4a
+    - number: '7'
+      name: Pin_7
+      electrical_type: passive
+      state:
+        kind: connected
+        net_id: ed7b4b2b-b127-5510-bbae-b5fa0aa7ae4a
+    - number: '8'
+      name: Pin_8
+      electrical_type: passive
+      state:
+        kind: connected
+        net_id: ed7b4b2b-b127-5510-bbae-b5fa0aa7ae4a
+    - number: '9'
+      name: Pin_9
+      electrical_type: passive
+      state:
+        kind: connected
+        net_id: f5b25252-30f7-5680-9a47-7def06c5ca6a
+    - number: '10'
+      name: Pin_10
+      electrical_type: passive
+      state:
+        kind: connected
+        net_id: f5b25252-30f7-5680-9a47-7def06c5ca6a
+- id: e8caff79-cf54-53da-bfd4-02e7e6ba7b49
+  refdes: D1
+  value: B5819W
+  symbol_id: Device:D_Schottky
+  footprint: Diode_SMD:D_SOD-123
+  assembly_bucket: basic_smd
+  lcsc: C8598
+  mpn: B5819W
+  silkscreen: D1
+  units:
+  - id: 5a0eb428-0014-5659-a2be-8c7d0f7115b8
+    unit_number: 1
+    suffix: ''
+    block_id: 3c140111-4985-51aa-8add-cc1346433938
+    pins:
+    - number: '1'
+      name: K
+      electrical_type: passive
+      state:
+        kind: connected
+        net_id: 92f94f60-b895-5cf8-870f-30acb5cea213
+    - number: '2'
+      name: A
+      electrical_type: passive
+      state:
+        kind: connected
+        net_id: f5b25252-30f7-5680-9a47-7def06c5ca6a
+- id: 9903d769-5c19-5825-a499-ada432a4dd07
+  refdes: D2
+  value: B5819W
+  symbol_id: Device:D_Schottky
+  footprint: Diode_SMD:D_SOD-123
+  assembly_bucket: basic_smd
+  lcsc: C8598
+  mpn: B5819W
+  silkscreen: D2
+  units:
+  - id: 669b0dc6-8879-5ab2-9e26-f10555872717
+    unit_number: 1
+    suffix: ''
+    block_id: 3c140111-4985-51aa-8add-cc1346433938
+    pins:
+    - number: '1'
+      name: K
+      electrical_type: passive
+      state:
+        kind: connected
+        net_id: 14fd2576-0a13-5ba4-99c6-7132e34a4526
+    - number: '2'
+      name: A
+      electrical_type: passive
+      state:
+        kind: connected
+        net_id: 9e85b840-ec4e-5123-86e0-a8ea295d2823
+- id: 1435a3f2-953f-5f77-a8d1-2889469cd988
+  refdes: R1
+  value: 10R
+  symbol_id: Device:R
+  footprint: Resistor_SMD:R_0603_1608Metric
+  assembly_bucket: basic_smd
+  lcsc: C22859
+  mpn: 0603WAF100JT5E
+  silkscreen: R1
+  units:
+  - id: 0692b662-f362-53d4-ba52-94eed3b2ea66
+    unit_number: 1
+    suffix: ''
+    block_id: 3c140111-4985-51aa-8add-cc1346433938
+    pins:
+    - number: '1'
+      name: ''
+      electrical_type: passive
+      state:
+        kind: connected
+        net_id: 92f94f60-b895-5cf8-870f-30acb5cea213
+    - number: '2'
+      name: ''
+      electrical_type: passive
+      state:
+        kind: connected
+        net_id: becf3e90-774c-5968-9a56-c7a17f2076a1
+- id: bf3c1aa0-7a65-5157-9a6b-1244e3420796
+  refdes: R2
+  value: 10R
+  symbol_id: Device:R
+  footprint: Resistor_SMD:R_0603_1608Metric
+  assembly_bucket: basic_smd
+  lcsc: C22859
+  mpn: 0603WAF100JT5E
+  silkscreen: R2
+  units:
+  - id: c44c9886-294c-5b65-ad27-3c74c064d73b
+    unit_number: 1
+    suffix: ''
+    block_id: 3c140111-4985-51aa-8add-cc1346433938
+    pins:
+    - number: '1'
+      name: ''
+      electrical_type: passive
+      state:
+        kind: connected
+        net_id: 9e85b840-ec4e-5123-86e0-a8ea295d2823
+    - number: '2'
+      name: ''
+      electrical_type: passive
+      state:
+        kind: connected
+        net_id: 58797ae9-2ccf-5197-882a-757864832f69
+- id: fd34f3c7-ab32-5988-bc0f-37f97e9d7353
+  refdes: C1
+  value: 47uF 35V
+  symbol_id: Device:C_Polarized
+  footprint: Capacitor_THT:CP_Radial_D6.3mm_P2.50mm
+  assembly_bucket: manual_tht
+  mpn: UVR1V470MED
+  silkscreen: C1
+  units:
+  - id: e82a2e74-394f-5eac-8ac5-9e58b7d6859e
+    unit_number: 1
+    suffix: ''
+    block_id: 3c140111-4985-51aa-8add-cc1346433938
+    pins:
+    - number: '1'
+      name: +
+      electrical_type: passive
+      state:
+        kind: connected
+        net_id: becf3e90-774c-5968-9a56-c7a17f2076a1
+    - number: '2'
+      name: '-'
+      electrical_type: passive
+      state:
+        kind: connected
+        net_id: ed7b4b2b-b127-5510-bbae-b5fa0aa7ae4a
+- id: 566162a4-8579-5c8c-be6f-fcc3ec077cf4
+  refdes: C2
+  value: 47uF 35V
+  symbol_id: Device:C_Polarized
+  footprint: Capacitor_THT:CP_Radial_D6.3mm_P2.50mm
+  assembly_bucket: manual_tht
+  mpn: UVR1V470MED
+  silkscreen: C2
+  units:
+  - id: 1cd82f9f-6b74-59c3-b34d-f343fa5aab29
+    unit_number: 1
+    suffix: ''
+    block_id: 3c140111-4985-51aa-8add-cc1346433938
+    pins:
+    - number: '1'
+      name: +
+      electrical_type: passive
+      state:
+        kind: connected
+        net_id: ed7b4b2b-b127-5510-bbae-b5fa0aa7ae4a
+    - number: '2'
+      name: '-'
+      electrical_type: passive
+      state:
+        kind: connected
+        net_id: 58797ae9-2ccf-5197-882a-757864832f69
+- id: d8b0e77c-9afd-5af0-a535-91d5a37331d4
+  refdes: C3
+  value: 100nF
+  symbol_id: Device:C
+  footprint: Capacitor_SMD:C_0603_1608Metric
+  assembly_bucket: basic_smd
+  lcsc: C14663
+  mpn: CL10B104KB8NNNC
+  silkscreen: C3
+  units:
+  - id: ed9eb5d1-e6f7-56fc-a761-755120dff7d2
+    unit_number: 1
+    suffix: ''
+    block_id: 3c140111-4985-51aa-8add-cc1346433938
+    pins:
+    - number: '1'
+      name: ''
+      electrical_type: passive
+      state:
+        kind: connected
+        net_id: becf3e90-774c-5968-9a56-c7a17f2076a1
+    - number: '2'
+      name: ''
+      electrical_type: passive
+      state:
+        kind: connected
+        net_id: ed7b4b2b-b127-5510-bbae-b5fa0aa7ae4a
+- id: 5a23cae4-14e5-5450-b528-6818d4ff9914
+  refdes: C4
+  value: 100nF
+  symbol_id: Device:C
+  footprint: Capacitor_SMD:C_0603_1608Metric
+  assembly_bucket: basic_smd
+  lcsc: C14663
+  mpn: CL10B104KB8NNNC
+  silkscreen: C4
+  units:
+  - id: bf7a3cd7-eb5b-5fcf-aed8-0e9f016e938a
+    unit_number: 1
+    suffix: ''
+    block_id: 3c140111-4985-51aa-8add-cc1346433938
+    pins:
+    - number: '1'
+      name: ''
+      electrical_type: passive
+      state:
+        kind: connected
+        net_id: 58797ae9-2ccf-5197-882a-757864832f69
+    - number: '2'
+      name: ''
+      electrical_type: passive
+      state:
+        kind: connected
+        net_id: ed7b4b2b-b127-5510-bbae-b5fa0aa7ae4a
+- id: f0ff165a-37b5-5b03-99b4-213e4fadcc83
+  refdes: J1
+  value: AUDIO IN
+  symbol_id: Connector_Audio:AudioJack2_SwitchT
+  footprint: Connector_Audio:Jack_3.5mm_QingPu_WQP-PJ398SM_Vertical
+  assembly_bucket: manual_tht
+  mpn: WQP-PJ398SM
+  silkscreen: J1
+  units:
+  - id: bf85a1dd-1838-56f1-b055-be7d7c617ef3
+    unit_number: 1
+    suffix: ''
+    block_id: ff1d26b8-a287-5110-af13-8bee7d94918d
+    pins:
+    - number: S
+      name: Sleeve
+      electrical_type: passive
+      state:
+        kind: connected
+        net_id: ed7b4b2b-b127-5510-bbae-b5fa0aa7ae4a
+    - number: T
+      name: Tip
+      electrical_type: passive
+      state:
+        kind: connected
+        net_id: e3d54236-79fd-5deb-9c72-e61a136bb07b
+    - number: TN
+      name: Tip_Norm
+      electrical_type: passive
+      state:
+        kind: connected
+        net_id: ed7b4b2b-b127-5510-bbae-b5fa0aa7ae4a
+- id: 9884f26a-2308-58b3-b8a1-6aa7ec248c30
+  refdes: C7
+  value: 1uF film
+  symbol_id: Device:C
+  footprint: Capacitor_THT:C_Rect_L7.2mm_W2.5mm_P5.00mm_FKS2_FKP2_MKS2_MKP2
+  assembly_bucket: manual_tht
+  mpn: MKS2C041001A00KSSD
+  silkscreen: C7
+  units:
+  - id: db242312-48c4-5aba-b9fe-24c6e57df236
+    unit_number: 1
+    suffix: ''
+    block_id: ff1d26b8-a287-5110-af13-8bee7d94918d
+    pins:
+    - number: '1'
+      name: ''
+      electrical_type: passive
+      state:
+        kind: connected
+        net_id: e3d54236-79fd-5deb-9c72-e61a136bb07b
+    - number: '2'
+      name: ''
+      electrical_type: passive
+      state:
+        kind: connected
+        net_id: fabb93ed-5e8a-512a-b6ee-4e5a1888f58d
+- id: a8200fc1-42a4-500c-922f-c8d01f29f1e3
+  refdes: R3
+  value: 100k
+  symbol_id: Device:R
+  footprint: Resistor_SMD:R_0603_1608Metric
+  assembly_bucket: basic_smd
+  lcsc: C25803
+  mpn: 0603WAF1003T5E
+  silkscreen: R3
+  units:
+  - id: d5fed400-8944-58f7-917f-25a2c20c9628
+    unit_number: 1
+    suffix: ''
+    block_id: ff1d26b8-a287-5110-af13-8bee7d94918d
+    pins:
+    - number: '1'
+      name: ''
+      electrical_type: passive
+      state:
+        kind: connected
+        net_id: fabb93ed-5e8a-512a-b6ee-4e5a1888f58d
+    - number: '2'
+      name: ''
+      electrical_type: passive
+      state:
+        kind: connected
+        net_id: ed7b4b2b-b127-5510-bbae-b5fa0aa7ae4a
+- id: be7a2fbc-1a0b-5efa-8f71-6994cda3bc66
+  refdes: R4
+  value: 10k
+  symbol_id: Device:R
+  footprint: Resistor_SMD:R_0603_1608Metric
+  assembly_bucket: basic_smd
+  lcsc: C25804
+  mpn: 0603WAF1002T5E
+  silkscreen: R4
+  units:
+  - id: adf327d4-a926-58a0-b135-11945dace07a
+    unit_number: 1
+    suffix: ''
+    block_id: ff1d26b8-a287-5110-af13-8bee7d94918d
+    pins:
+    - number: '1'
+      name: ''
+      electrical_type: passive
+      state:
+        kind: connected
+        net_id: fabb93ed-5e8a-512a-b6ee-4e5a1888f58d
+    - number: '2'
+      name: ''
+      electrical_type: passive
+      state:
+        kind: connected
+        net_id: fe199986-e2a5-5085-97d1-05e69d806142
+- id: 2ed5d20c-7f56-5d80-9fca-2b5b80553420
+  refdes: RV1
+  value: 100k GAIN
+  symbol_id: Device:R_Potentiometer
+  footprint: Potentiometer_THT:Potentiometer_Alpha_RD901F-40-00D_Single_Vertical
+  assembly_bucket: manual_tht
+  mpn: RD901F-40-15F-B100K
+  silkscreen: RV1
+  units:
+  - id: f9903a1c-f97e-5d85-8730-c2940e18c0fd
+    unit_number: 1
+    suffix: ''
+    block_id: ff1d26b8-a287-5110-af13-8bee7d94918d
+    pins:
+    - number: '1'
+      name: '1'
+      electrical_type: passive
+      state:
+        kind: connected
+        net_id: ed7b4b2b-b127-5510-bbae-b5fa0aa7ae4a
+    - number: '2'
+      name: '2'
+      electrical_type: passive
+      state:
+        kind: connected
+        net_id: 8a6e7daf-a7d3-5cb7-8970-34a35e223722
+    - number: '3'
+      name: '3'
+      electrical_type: passive
+      state:
+        kind: connected
+        net_id: fe199986-e2a5-5085-97d1-05e69d806142
+- id: ae4cba50-4e71-59d4-b0ec-48122c35aac2
+  refdes: R5
+  value: 10k 0.1%
+  symbol_id: Device:R
+  footprint: Resistor_SMD:R_0603_1608Metric
+  assembly_bucket: extended_smd
+  lcsc: C95204
+  mpn: RT0603BRD0710KL
+  silkscreen: R5
+  units:
+  - id: 9bb06e22-dfca-5b63-94c9-06e79866bcd0
+    unit_number: 1
+    suffix: ''
+    block_id: ff1d26b8-a287-5110-af13-8bee7d94918d
+    pins:
+    - number: '1'
+      name: ''
+      electrical_type: passive
+      state:
+        kind: connected
+        net_id: 8a6e7daf-a7d3-5cb7-8970-34a35e223722
+    - number: '2'
+      name: ''
+      electrical_type: passive
+      state:
+        kind: connected
+        net_id: 562363d5-434b-5d8d-9aab-59fd6b9d4bda
+- id: 998ae4e2-468e-58ff-a794-b6ce0a37310c
+  refdes: C8
+  value: 100pF
+  symbol_id: Device:C
+  footprint: Capacitor_SMD:C_0603_1608Metric
+  assembly_bucket: basic_smd
+  lcsc: C14858
+  mpn: CL10C101JB8NNNC
+  silkscreen: C8
+  units:
+  - id: 172436ae-2c92-5876-86ee-40d1f5b225da
+    unit_number: 1
+    suffix: ''
+    block_id: ff1d26b8-a287-5110-af13-8bee7d94918d
+    pins:
+    - number: '1'
+      name: ''
+      electrical_type: passive
+      state:
+        kind: connected
+        net_id: 562363d5-434b-5d8d-9aab-59fd6b9d4bda
+    - number: '2'
+      name: ''
+      electrical_type: passive
+      state:
+        kind: connected
+        net_id: ed7b4b2b-b127-5510-bbae-b5fa0aa7ae4a
+- id: 890b3f26-5104-5938-89d6-7d664c8daa00
+  refdes: R6
+  value: 10k 0.1%
+  symbol_id: Device:R
+  footprint: Resistor_SMD:R_0603_1608Metric
+  assembly_bucket: extended_smd
+  lcsc: C95204
+  mpn: RT0603BRD0710KL
+  silkscreen: R6
+  units:
+  - id: 1df0b2da-54bc-52d1-a028-9309f0ed1418
+    unit_number: 1
+    suffix: ''
+    block_id: ff1d26b8-a287-5110-af13-8bee7d94918d
+    pins:
+    - number: '1'
+      name: ''
+      electrical_type: passive
+      state:
+        kind: connected
+        net_id: daf5f46d-b1b1-5caa-a1b2-4473d444aa98
+    - number: '2'
+      name: ''
+      electrical_type: passive
+      state:
+        kind: connected
+        net_id: ed7b4b2b-b127-5510-bbae-b5fa0aa7ae4a
+- id: 0fda1ae8-d606-54a1-be84-8fb4278dd0a5
+  refdes: R7
+  value: 10k 0.1%
+  symbol_id: Device:R
+  footprint: Resistor_SMD:R_0603_1608Metric
+  assembly_bucket: extended_smd
+  lcsc: C95204
+  mpn: RT0603BRD0710KL
+  silkscreen: R7
+  units:
+  - id: e16971d9-721a-5d52-bf74-1c59574882b3
+    unit_number: 1
+    suffix: ''
+    block_id: ff1d26b8-a287-5110-af13-8bee7d94918d
+    pins:
+    - number: '1'
+      name: ''
+      electrical_type: passive
+      state:
+        kind: connected
+        net_id: 750b2848-18e8-514c-8f22-7987b91720e9
+    - number: '2'
+      name: ''
+      electrical_type: passive
+      state:
+        kind: connected
+        net_id: daf5f46d-b1b1-5caa-a1b2-4473d444aa98
+- id: a8f854a4-89c3-53d7-aeaf-4109e5963a27
+  refdes: C9
+  value: 22pF
+  symbol_id: Device:C
+  footprint: Capacitor_SMD:C_0603_1608Metric
+  assembly_bucket: basic_smd
+  lcsc: C1653
+  mpn: CL10C220JB8NNNC
+  silkscreen: C9
+  units:
+  - id: cf5dc3f4-2560-548b-a6b7-8257b8b82084
+    unit_number: 1
+    suffix: ''
+    block_id: ff1d26b8-a287-5110-af13-8bee7d94918d
+    pins:
+    - number: '1'
+      name: ''
+      electrical_type: passive
+      state:
+        kind: connected
+        net_id: 750b2848-18e8-514c-8f22-7987b91720e9
+    - number: '2'
+      name: ''
+      electrical_type: passive
+      state:
+        kind: connected
+        net_id: daf5f46d-b1b1-5caa-a1b2-4473d444aa98
+- id: 58280d2b-2c8c-5bf0-98e9-a1a09e40d2b9
+  refdes: D3
+  value: BAT54S
+  symbol_id: Diode:BAT54S
+  footprint: Package_TO_SOT_SMD:SOT-23
+  assembly_bucket: extended_smd
+  lcsc: C83935
+  mpn: BAT54S,215
+  silkscreen: D3
+  units:
+  - id: cce9a041-cbc9-5273-9365-653646c2326a
+    unit_number: 1
+    suffix: ''
+    block_id: 7961eec6-dc47-59fc-b61e-2331403c4fc5
+    pins:
+    - number: '1'
+      name: A1
+      electrical_type: passive
+      state:
+        kind: connected
+        net_id: 350e78fc-06f6-548b-b24b-edab3d3ad6e8
+    - number: '2'
+      name: K2
+      electrical_type: passive
+      state:
+        kind: connected
+        net_id: 1cf52882-5bd6-5d21-b3c8-a931aed50e81
+    - number: '3'
+      name: K1/A2
+      electrical_type: passive
+      state:
+        kind: connected
+        net_id: 80a5d4be-90f1-5e7d-bda5-c552d3cea01f
+- id: 98d4f617-3b16-56de-938d-e016724dd6cf
+  refdes: R8
+  value: 10k 0.1%
+  symbol_id: Device:R
+  footprint: Resistor_SMD:R_0603_1608Metric
+  assembly_bucket: extended_smd
+  lcsc: C95204
+  mpn: RT0603BRD0710KL
+  silkscreen: R8
+  units:
+  - id: de19d0ad-32b0-5253-9a8d-ac9343bfcd0d
+    unit_number: 1
+    suffix: ''
+    block_id: 7961eec6-dc47-59fc-b61e-2331403c4fc5
+    pins:
+    - number: '1'
+      name: ''
+      electrical_type: passive
+      state:
+        kind: connected
+        net_id: 750b2848-18e8-514c-8f22-7987b91720e9
+    - number: '2'
+      name: ''
+      electrical_type: passive
+      state:
+        kind: connected
+        net_id: eb4725f6-852e-55b3-914e-a29ee23a6ece
+- id: 3d3fedc1-0ad7-546c-9e03-6e76450963b7
+  refdes: R9
+  value: 10k 0.1%
+  symbol_id: Device:R
+  footprint: Resistor_SMD:R_0603_1608Metric
+  assembly_bucket: extended_smd
+  lcsc: C95204
+  mpn: RT0603BRD0710KL
+  silkscreen: R9
+  units:
+  - id: 20b12181-8718-5a52-8a52-838492b70f17
+    unit_number: 1
+    suffix: ''
+    block_id: 7961eec6-dc47-59fc-b61e-2331403c4fc5
+    pins:
+    - number: '1'
+      name: ''
+      electrical_type: passive
+      state:
+        kind: connected
+        net_id: eb4725f6-852e-55b3-914e-a29ee23a6ece
+    - number: '2'
+      name: ''
+      electrical_type: passive
+      state:
+        kind: connected
+        net_id: 1cf52882-5bd6-5d21-b3c8-a931aed50e81
+- id: 726c4b31-edba-5408-94fc-52dc43391544
+  refdes: R10
+  value: 10k 0.1%
+  symbol_id: Device:R
+  footprint: Resistor_SMD:R_0603_1608Metric
+  assembly_bucket: extended_smd
+  lcsc: C95204
+  mpn: RT0603BRD0710KL
+  silkscreen: R10
+  units:
+  - id: c3631c2d-6498-53ce-8bcd-4158006e65ef
+    unit_number: 1
+    suffix: ''
+    block_id: 7961eec6-dc47-59fc-b61e-2331403c4fc5
+    pins:
+    - number: '1'
+      name: ''
+      electrical_type: passive
+      state:
+        kind: connected
+        net_id: eb4725f6-852e-55b3-914e-a29ee23a6ece
+    - number: '2'
+      name: ''
+      electrical_type: passive
+      state:
+        kind: connected
+        net_id: 350e78fc-06f6-548b-b24b-edab3d3ad6e8
+- id: 91cbcecb-40e5-5550-a988-0a202d201c3f
+  refdes: R11
+  value: 10k 0.1%
+  symbol_id: Device:R
+  footprint: Resistor_SMD:R_0603_1608Metric
+  assembly_bucket: extended_smd
+  lcsc: C95204
+  mpn: RT0603BRD0710KL
+  silkscreen: R11
+  units:
+  - id: d238ad0c-a0ef-5e82-bd9f-f2a7b806df37
+    unit_number: 1
+    suffix: ''
+    block_id: 7961eec6-dc47-59fc-b61e-2331403c4fc5
+    pins:
+    - number: '1'
+      name: ''
+      electrical_type: passive
+      state:
+        kind: connected
+        net_id: 750b2848-18e8-514c-8f22-7987b91720e9
+    - number: '2'
+      name: ''
+      electrical_type: passive
+      state:
+        kind: connected
+        net_id: 11eb3c81-3ea4-560a-8406-7f694a247c66
+- id: 14ca32f3-3338-5627-99e6-a6738542f59d
+  refdes: R12
+  value: 10k 0.1%
+  symbol_id: Device:R
+  footprint: Resistor_SMD:R_0603_1608Metric
+  assembly_bucket: extended_smd
+  lcsc: C95204
+  mpn: RT0603BRD0710KL
+  silkscreen: R12
+  units:
+  - id: 5193713e-b18b-50d0-9a8a-4dacc865442f
+    unit_number: 1
+    suffix: ''
+    block_id: 7961eec6-dc47-59fc-b61e-2331403c4fc5
+    pins:
+    - number: '1'
+      name: ''
+      electrical_type: passive
+      state:
+        kind: connected
+        net_id: 1cf52882-5bd6-5d21-b3c8-a931aed50e81
+    - number: '2'
+      name: ''
+      electrical_type: passive
+      state:
+        kind: connected
+        net_id: 5377a580-d0a1-5055-8ccf-7f765292e3d4
+- id: 42ec59c4-1f3d-5098-bdf0-5f0d970cd463
+  refdes: R13
+  value: 10k 0.1%
+  symbol_id: Device:R
+  footprint: Resistor_SMD:R_0603_1608Metric
+  assembly_bucket: extended_smd
+  lcsc: C95204
+  mpn: RT0603BRD0710KL
+  silkscreen: R13
+  units:
+  - id: c5405e7e-c561-587d-ad05-6ec6e2f33067
+    unit_number: 1
+    suffix: ''
+    block_id: 7961eec6-dc47-59fc-b61e-2331403c4fc5
+    pins:
+    - number: '1'
+      name: ''
+      electrical_type: passive
+      state:
+        kind: connected
+        net_id: 5377a580-d0a1-5055-8ccf-7f765292e3d4
+    - number: '2'
+      name: ''
+      electrical_type: passive
+      state:
+        kind: connected
+        net_id: 11eb3c81-3ea4-560a-8406-7f694a247c66
+- id: bef85a77-6487-5556-ac6a-f808f0dc0679
+  refdes: R14
+  value: 10k 0.1%
+  symbol_id: Device:R
+  footprint: Resistor_SMD:R_0603_1608Metric
+  assembly_bucket: extended_smd
+  lcsc: C95204
+  mpn: RT0603BRD0710KL
+  silkscreen: R14
+  units:
+  - id: 04458a4f-c394-5157-8acc-652a3aed6fcb
+    unit_number: 1
+    suffix: ''
+    block_id: 7961eec6-dc47-59fc-b61e-2331403c4fc5
+    pins:
+    - number: '1'
+      name: ''
+      electrical_type: passive
+      state:
+        kind: connected
+        net_id: 11eb3c81-3ea4-560a-8406-7f694a247c66
+    - number: '2'
+      name: ''
+      electrical_type: passive
+      state:
+        kind: connected
+        net_id: 29525907-557d-5cf7-b575-2b83f285acad
+- id: 2fdfd178-8fed-5c4f-9f3c-c6b857d8aed5
+  refdes: R15
+  value: 1k
+  symbol_id: Device:R
+  footprint: Resistor_SMD:R_0603_1608Metric
+  assembly_bucket: basic_smd
+  lcsc: C21190
+  mpn: 0603WAF1001T5E
+  silkscreen: R15
+  units:
+  - id: 20c7cc1a-e174-5759-90b3-ebc8662c56a4
+    unit_number: 1
+    suffix: ''
+    block_id: b70e3027-fb8e-5ec9-8c88-49ea38478f78
+    pins:
+    - number: '1'
+      name: ''
+      electrical_type: passive
+      state:
+        kind: connected
+        net_id: c42ff53e-df63-59c8-82e6-5060509766d9
+    - number: '2'
+      name: ''
+      electrical_type: passive
+      state:
+        kind: connected
+        net_id: b74e8e2c-b1c3-5970-a57e-7bf54284f951
+- id: d9bc9da6-2cc1-5e5f-8997-850e4b7e1cb3
+  refdes: J2
+  value: RECT OUT
+  symbol_id: Connector_Audio:AudioJack2_SwitchT
+  footprint: Connector_Audio:Jack_3.5mm_QingPu_WQP-PJ398SM_Vertical
+  assembly_bucket: manual_tht
+  mpn: WQP-PJ398SM
+  silkscreen: J2
+  units:
+  - id: b1aed8f4-999f-5be0-8b7b-3b0e2d706004
+    unit_number: 1
+    suffix: ''
+    block_id: b70e3027-fb8e-5ec9-8c88-49ea38478f78
+    pins:
+    - number: S
+      name: Sleeve
+      electrical_type: passive
+      state:
+        kind: connected
+        net_id: ed7b4b2b-b127-5510-bbae-b5fa0aa7ae4a
+    - number: T
+      name: Tip
+      electrical_type: passive
+      state:
+        kind: connected
+        net_id: b74e8e2c-b1c3-5970-a57e-7bf54284f951
+    - number: TN
+      name: Tip_Norm
+      electrical_type: passive
+      state:
+        kind: no_connect
+- id: b6aadeaf-9546-5ba6-8b20-fae323d3c1a6
+  refdes: TP1
+  value: TP_GND
+  symbol_id: Connector:TestPoint
+  footprint: TestPoint:TestPoint_THTPad_D1.0mm_Drill0.5mm
+  assembly_bucket: dnp
+  lcsc: C5199801
+  silkscreen: TP1
+  units:
+  - id: bc20fdb4-702d-5c4f-9830-21578d65b639
+    unit_number: 1
+    suffix: ''
+    block_id: 6e107a2a-384c-5ece-9c36-b1bec1d68e6f
+    pins:
+    - number: '1'
+      name: '1'
+      electrical_type: passive
+      state:
+        kind: connected
+        net_id: ed7b4b2b-b127-5510-bbae-b5fa0aa7ae4a
+- id: 2d2c87ab-c4a9-5460-b9a7-187138646868
+  refdes: TP2
+  value: TP_+12V
+  symbol_id: Connector:TestPoint
+  footprint: TestPoint:TestPoint_THTPad_D1.0mm_Drill0.5mm
+  assembly_bucket: dnp
+  lcsc: C5199801
+  silkscreen: TP2
+  units:
+  - id: a87a4ca6-535b-5192-a028-43d3ce0596f5
+    unit_number: 1
+    suffix: ''
+    block_id: 6e107a2a-384c-5ece-9c36-b1bec1d68e6f
+    pins:
+    - number: '1'
+      name: '1'
+      electrical_type: passive
+      state:
+        kind: connected
+        net_id: becf3e90-774c-5968-9a56-c7a17f2076a1
+- id: 91cfd97e-e566-5f3d-aaff-9e7de8331352
+  refdes: TP3
+  value: TP_-12V
+  symbol_id: Connector:TestPoint
+  footprint: TestPoint:TestPoint_THTPad_D1.0mm_Drill0.5mm
+  assembly_bucket: dnp
+  lcsc: C5199801
+  silkscreen: TP3
+  units:
+  - id: 85ddf160-d4ff-5273-9318-42f7ccc10756
+    unit_number: 1
+    suffix: ''
+    block_id: 6e107a2a-384c-5ece-9c36-b1bec1d68e6f
+    pins:
+    - number: '1'
+      name: '1'
+      electrical_type: passive
+      state:
+        kind: connected
+        net_id: 58797ae9-2ccf-5197-882a-757864832f69
+- id: ced3758e-c024-5223-b3b7-e3876154da38
+  refdes: TP4
+  value: TP_PRE
+  symbol_id: Connector:TestPoint
+  footprint: TestPoint:TestPoint_THTPad_D1.0mm_Drill0.5mm
+  assembly_bucket: dnp
+  lcsc: C5199801
+  silkscreen: TP4
+  units:
+  - id: 519e481f-3cc8-590e-9dd6-9305b43ab895
+    unit_number: 1
+    suffix: ''
+    block_id: 6e107a2a-384c-5ece-9c36-b1bec1d68e6f
+    pins:
+    - number: '1'
+      name: '1'
+      electrical_type: passive
+      state:
+        kind: floating
+- id: f26c7cc8-4665-5b3a-beda-adcc15b73f55
+  refdes: TP5
+  value: TP_RECT
+  symbol_id: Connector:TestPoint
+  footprint: TestPoint:TestPoint_THTPad_D1.0mm_Drill0.5mm
+  assembly_bucket: dnp
+  lcsc: C5199801
+  silkscreen: TP5
+  units:
+  - id: 97aef806-f2cb-5406-ace3-e5911f412dbe
+    unit_number: 1
+    suffix: ''
+    block_id: 6e107a2a-384c-5ece-9c36-b1bec1d68e6f
+    pins:
+    - number: '1'
+      name: '1'
+      electrical_type: passive
+      state:
+        kind: connected
+        net_id: c42ff53e-df63-59c8-82e6-5060509766d9
+nets:
+- id: becf3e90-774c-5968-9a56-c7a17f2076a1
+  name: +12V
+  is_power_rail: true
+  externally_driven: true
+  net_class: Power
+- id: 58797ae9-2ccf-5197-882a-757864832f69
+  name: -12V
+  is_power_rail: true
+  externally_driven: false
+  net_class: Power
+- id: ed7b4b2b-b127-5510-bbae-b5fa0aa7ae4a
+  name: GND
+  is_power_rail: true
+  externally_driven: true
+  net_class: Power
+- id: f5b25252-30f7-5680-9a47-7def06c5ca6a
+  name: +12V_RAW
+  is_power_rail: false
+  externally_driven: false
+  net_class: Power
+- id: 14fd2576-0a13-5ba4-99c6-7132e34a4526
+  name: -12V_RAW
+  is_power_rail: false
+  externally_driven: false
+  net_class: Power
+- id: 92f94f60-b895-5cf8-870f-30acb5cea213
+  name: +12V_PROT
+  is_power_rail: false
+  externally_driven: false
+  net_class: Power
+- id: 9e85b840-ec4e-5123-86e0-a8ea295d2823
+  name: -12V_PROT
+  is_power_rail: false
+  externally_driven: false
+  net_class: Power
+- id: e3d54236-79fd-5deb-9c72-e61a136bb07b
+  name: AUDIO_IN
+  is_power_rail: false
+  externally_driven: false
+- id: fabb93ed-5e8a-512a-b6ee-4e5a1888f58d
+  name: IN_AC
+  is_power_rail: false
+  externally_driven: false
+- id: fe199986-e2a5-5085-97d1-05e69d806142
+  name: IN_ATTEN
+  is_power_rail: false
+  externally_driven: false
+- id: 8a6e7daf-a7d3-5cb7-8970-34a35e223722
+  name: IN_WIPER
+  is_power_rail: false
+  externally_driven: false
+- id: 562363d5-434b-5d8d-9aab-59fd6b9d4bda
+  name: U1A_IN_P
+  is_power_rail: false
+  externally_driven: false
+- id: daf5f46d-b1b1-5caa-a1b2-4473d444aa98
+  name: U1A_IN_N
+  is_power_rail: false
+  externally_driven: false
+- id: 750b2848-18e8-514c-8f22-7987b91720e9
+  name: PRE
+  is_power_rail: false
+  externally_driven: false
+- id: eb4725f6-852e-55b3-914e-a29ee23a6ece
+  name: U1B_IN_N
+  is_power_rail: false
+  externally_driven: false
+- id: 80a5d4be-90f1-5e7d-bda5-c552d3cea01f
+  name: U1B_OUT
+  is_power_rail: false
+  externally_driven: false
+- id: 350e78fc-06f6-548b-b24b-edab3d3ad6e8
+  name: FWR_D_MID
+  is_power_rail: false
+  externally_driven: false
+- id: 1cf52882-5bd6-5d21-b3c8-a931aed50e81
+  name: FWR_HALF
+  is_power_rail: false
+  externally_driven: false
+- id: 5377a580-d0a1-5055-8ccf-7f765292e3d4
+  name: FWR_SUM_HALF
+  is_power_rail: false
+  externally_driven: false
+- id: 11eb3c81-3ea4-560a-8406-7f694a247c66
+  name: U1C_IN_N
+  is_power_rail: false
+  externally_driven: false
+- id: 29525907-557d-5cf7-b575-2b83f285acad
+  name: RECT_RAW
+  is_power_rail: false
+  externally_driven: false
+- id: c42ff53e-df63-59c8-82e6-5060509766d9
+  name: RECT
+  is_power_rail: false
+  externally_driven: false
+- id: b74e8e2c-b1c3-5970-a57e-7bf54284f951
+  name: RECT_JACK
+  is_power_rail: false
+  externally_driven: false
+erc_waivers: []
+review_pins:
+- id: 72599eb0-f6d8-5e93-ab1e-e72857e28225
+  target:
+    kind: component
+    component_id: 566162a4-8579-5c8c-be6f-fcc3ec077cf4
+  owner: human
+  status: open
+  title: Verify C2 inverted negative-rail polarity
+  comments:
+  - author: brett
+    owner: human
+    body: Double-check C2 pin 1 (+) is tied to GND and pin 2 (-) to -12V before KiCad handoff.
+- id: 58f2e97c-41eb-5b3f-8273-b195f1406b3a
+  target:
+    kind: unit
+    component_id: 59656af9-811e-52e0-8a2d-444e03f57c7b
+    unit_id: 36a61fba-a517-501f-ac06-c1b13ecef676
+  owner: agent
+  status: open
+  title: Confirm -12V PWR_FLAG external drive flag
+  comments:
+  - author: agy
+    owner: agent
+    body: ERC flags -12V as undriven because J_PWR is passive. Mark -12V externally_driven or add a PWR_FLAG waiver.

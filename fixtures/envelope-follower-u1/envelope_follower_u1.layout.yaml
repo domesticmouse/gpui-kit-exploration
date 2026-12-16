@@ -1,0 +1,165 @@
+paper: A3
+units:
+  04458a4f-c394-5157-8acc-652a3aed6fcb:
+    x: 920.0
+    y: 280.0
+    rotation: 0.0
+  0692b662-f362-53d4-ba52-94eed3b2ea66:
+    x: 230.0
+    y: 90.0
+    rotation: 0.0
+  172436ae-2c92-5876-86ee-40d1f5b225da:
+    x: 390.0
+    y: 300.0
+    rotation: 0.0
+  1cd82f9f-6b74-59c3-b34d-f343fa5aab29:
+    x: 170.0
+    y: 240.0
+    rotation: 0.0
+  1df0b2da-54bc-52d1-a028-9309f0ed1418:
+    x: 460.0
+    y: 300.0
+    rotation: 0.0
+  20b12181-8718-5a52-8a52-838492b70f17:
+    x: 700.0
+    y: 120.0
+    rotation: 0.0
+  20be6ec5-cef9-55c3-a52b-deb454c5b89b:
+    x: 440.0
+    y: 220.0
+    rotation: 0.0
+  20c7cc1a-e174-5759-90b3-ebc8662c56a4:
+    x: 1170.0
+    y: 240.0
+    rotation: 0.0
+  2d12bdad-e882-5e47-9e58-73c6c1d1347b:
+    x: 860.0
+    y: 260.0
+    rotation: 0.0
+  36a61fba-a517-501f-ac06-c1b13ecef676:
+    x: 200.0
+    y: 320.0
+    rotation: 0.0
+  5193713e-b18b-50d0-9a8a-4dacc865442f:
+    x: 850.0
+    y: 160.0
+    rotation: 0.0
+  519e481f-3cc8-590e-9dd6-9305b43ab895:
+    x: 480.0
+    y: 440.0
+    rotation: 0.0
+  5a0eb428-0014-5659-a2be-8c7d0f7115b8:
+    x: 150.0
+    y: 90.0
+    rotation: 0.0
+  669b0dc6-8879-5ab2-9e26-f10555872717:
+    x: 150.0
+    y: 160.0
+    rotation: 0.0
+  68b9bab0-e51d-5d5e-8180-a659837215bd:
+    x: 700.0
+    y: 200.0
+    rotation: 0.0
+  85ddf160-d4ff-5273-9318-42f7ccc10756:
+    x: 300.0
+    y: 440.0
+    rotation: 0.0
+  97aef806-f2cb-5406-ace3-e5911f412dbe:
+    x: 1100.0
+    y: 440.0
+    rotation: 0.0
+  9bb06e22-dfca-5b63-94c9-06e79866bcd0:
+    x: 390.0
+    y: 220.0
+    rotation: 0.0
+  9dedbcb5-9454-5798-a244-868fe948508c:
+    x: 1080.0
+    y: 240.0
+    rotation: 0.0
+  a87a4ca6-535b-5192-a028-43d3ce0596f5:
+    x: 200.0
+    y: 440.0
+    rotation: 0.0
+  adf327d4-a926-58a0-b135-11945dace07a:
+    x: 540.0
+    y: 120.0
+    rotation: 0.0
+  b1aed8f4-999f-5be0-8b7b-3b0e2d706004:
+    x: 1250.0
+    y: 240.0
+    rotation: 0.0
+  bc20fdb4-702d-5c4f-9830-21578d65b639:
+    x: 100.0
+    y: 440.0
+    rotation: 0.0
+  bf7a3cd7-eb5b-5fcf-aed8-0e9f016e938a:
+    x: 270.0
+    y: 320.0
+    rotation: 0.0
+  bf85a1dd-1838-56f1-b055-be7d7c617ef3:
+    x: 340.0
+    y: 120.0
+    rotation: 0.0
+  c3631c2d-6498-53ce-8bcd-4158006e65ef:
+    x: 700.0
+    y: 280.0
+    rotation: 0.0
+  c44c9886-294c-5b65-ad27-3c74c064d73b:
+    x: 230.0
+    y: 160.0
+    rotation: 0.0
+  c5405e7e-c561-587d-ad05-6ec6e2f33067:
+    x: 920.0
+    y: 160.0
+    rotation: 0.0
+  cce9a041-cbc9-5273-9365-653646c2326a:
+    x: 780.0
+    y: 160.0
+    rotation: 0.0
+  cf5dc3f4-2560-548b-a6b7-8257b8b82084:
+    x: 520.0
+    y: 300.0
+    rotation: 0.0
+  d238ad0c-a0ef-5e82-bd9f-f2a7b806df37:
+    x: 780.0
+    y: 320.0
+    rotation: 0.0
+  d5fed400-8944-58f7-917f-25a2c20c9628:
+    x: 480.0
+    y: 120.0
+    rotation: 0.0
+  db242312-48c4-5aba-b9fe-24c6e57df236:
+    x: 410.0
+    y: 120.0
+    rotation: 0.0
+  de19d0ad-32b0-5253-9a8d-ac9343bfcd0d:
+    x: 630.0
+    y: 180.0
+    rotation: 0.0
+  e16971d9-721a-5d52-bf74-1c59574882b3:
+    x: 520.0
+    y: 220.0
+    rotation: 0.0
+  e82a2e74-394f-5eac-8ac5-9e58b7d6859e:
+    x: 100.0
+    y: 240.0
+    rotation: 0.0
+  ebcbda98-1f3c-5889-a18b-4b892752a6f5:
+    x: 60.0
+    y: 120.0
+    rotation: 0.0
+  ed9eb5d1-e6f7-56fc-a761-755120dff7d2:
+    x: 100.0
+    y: 320.0
+    rotation: 0.0
+  f9903a1c-f97e-5d85-8730-c2940e18c0fd:
+    x: 340.0
+    y: 220.0
+    rotation: 0.0
+review_pins:
+  58f2e97c-41eb-5b3f-8273-b195f1406b3a:
+    x: 215.0
+    y: 305.0
+  72599eb0-f6d8-5e93-ab1e-e72857e28225:
+    x: 185.0
+    y: 225.0
