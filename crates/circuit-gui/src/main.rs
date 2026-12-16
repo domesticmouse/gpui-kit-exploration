@@ -1,6 +1,7 @@
 mod ipc_server;
 mod kicad_sym;
 mod panels;
+mod schematic_router;
 mod state;
 
 use circuit_core::{DocumentSession, ErcSeverity, ReviewStatus, resolve_socket_path};

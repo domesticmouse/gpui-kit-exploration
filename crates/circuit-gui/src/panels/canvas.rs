@@ -1,5 +1,6 @@
 use crate::ipc_server::CircuitDocument;
 use crate::kicad_sym::{FillKind, KiGraphic, KiSymbolLibrary, KiUnitGraphics};
+use crate::schematic_router::{ObstacleRect, RoutePin, RoutedNet, route_signal_nets};
 use crate::state::{
     CanvasFocusRequest, Selection, WorkbenchState, format_review_target, unit_display_label,
 };
@@ -186,6 +187,7 @@ pub struct HybridCanvasPanel {
     doc: Entity<CircuitDocument>,
     wb: Entity<WorkbenchState>,
     ki_cache: Rc<KiSymbolCache>,
+    route_cache: Option<(u64, Rc<Vec<RoutedNet>>)>,
     camera: Camera,
     did_initial_fit: bool,
     last_bounds: Rc<Cell<Option<Bounds<Pixels>>>>,
@@ -234,6 +236,7 @@ impl HybridCanvasPanel {
             doc,
             wb,
             ki_cache,
+            route_cache: None,
             camera: Camera::default(),
             did_initial_fit: false,
             last_bounds: Rc::new(Cell::new(None)),
@@ -381,6 +384,126 @@ impl HybridCanvasPanel {
                 }
             }
         }
+    }
+
+    fn rotate_selected_unit(&mut self, cx: &mut Context<Self>) {
+        let sel = self.wb.read(cx).selection.clone();
+        let unit_id = match sel {
+            Selection::Unit { unit_id, .. } | Selection::Pin { unit_id, .. } => Some(unit_id),
+            Selection::Component(comp_id) => self
+                .doc
+                .read(cx)
+                .session
+                .circuit
+                .components
+                .iter()
+                .find(|c| c.id == comp_id)
+                .and_then(|c| c.units.first().map(|u| u.id)),
+            _ => None,
+        };
+        let Some(unit_id) = unit_id else {
+            return;
+        };
+        let (x, y, next_rot) = {
+            let d = self.doc.read(cx);
+            let cur = d
+                .session
+                .layout
+                .units
+                .get(&unit_id)
+                .copied()
+                .unwrap_or(LayoutUnit {
+                    x: 200.0,
+                    y: 200.0,
+                    rotation: 0.0,
+                });
+            (cur.x, cur.y, (cur.rotation + 90.0) % 360.0)
+        };
+        self.doc.update(cx, |d, cx| {
+            let _ = d.apply_ops(
+                "Rotate unit 90°",
+                vec![MutationOp::UpdateLayoutUnit {
+                    unit_id,
+                    x,
+                    y,
+                    rotation: Some(next_rot),
+                }],
+                cx,
+            );
+        });
+        cx.notify();
+    }
+
+    fn get_or_compute_routes(
+        &mut self,
+        circuit: &Circuit,
+        layout: &SheetLayout,
+    ) -> Rc<Vec<RoutedNet>> {
+        use std::hash::{Hash, Hasher};
+        let mut h = std::collections::hash_map::DefaultHasher::new();
+        circuit.revision.hash(&mut h);
+        for (uid, lu) in &layout.units {
+            uid.hash(&mut h);
+            lu.x.to_bits().hash(&mut h);
+            lu.y.to_bits().hash(&mut h);
+            lu.rotation.to_bits().hash(&mut h);
+        }
+        let key = h.finish();
+        if let Some((cached_key, cached)) = &self.route_cache
+            && *cached_key == key
+        {
+            return cached.clone();
+        }
+
+        let units = build_unit_geoms(circuit, layout, &self.ki_cache);
+        let obstacles: Vec<ObstacleRect> = units
+            .iter()
+            .map(|u| ObstacleRect {
+                x0: u.cx - u.half_w,
+                y0: u.cy - u.half_h,
+                x1: u.cx + u.half_w,
+                y1: u.cy + u.half_h,
+            })
+            .collect();
+
+        let net_map: HashMap<Uuid, &circuit_core::Net> =
+            circuit.nets.iter().map(|n| (n.id, n)).collect();
+        let mut net_pins: HashMap<Uuid, Vec<RoutePin>> = HashMap::new();
+        for u in &units {
+            let is_tp = u.symbol_id.contains("TestPoint");
+            for p in &u.pins {
+                if let PinState::Connected { net_id } = p.state {
+                    let dx = p.wx - p.stub_x;
+                    let dy = p.wy - p.stub_y;
+                    let len = (dx * dx + dy * dy).sqrt().max(1e-3);
+                    net_pins.entry(net_id).or_default().push(RoutePin {
+                        wx: p.wx,
+                        wy: p.wy,
+                        dir_x: dx / len,
+                        dir_y: dy / len,
+                        is_test_point: is_tp,
+                    });
+                }
+            }
+        }
+
+        let mut signal_nets = Vec::new();
+        for (net_id, pins) in net_pins {
+            let Some(net) = net_map.get(&net_id) else {
+                continue;
+            };
+            if net.is_power_rail
+                || net.name.contains("12V")
+                || net.name.eq_ignore_ascii_case("GND")
+            {
+                continue;
+            }
+            signal_nets.push((net_id, net.name.clone(), pins));
+        }
+
+        let routed = Rc::new(route_signal_nets(&signal_nets, &obstacles));
+        self.route_cache = Some((key, routed.clone()));
+        routed
     }
 
     fn zoom_by(&mut self, factor: f32, anchor_screen: Option<Point<Pixels>>) {
@@ -1341,10 +1464,15 @@ impl Render for HybridCanvasPanel {
         let drop_pin = self.drop_pin_mode;
 
         // Snapshot render inputs for the canvas paint closure
-        let doc_ref = self.doc.read(cx);
-        let circuit = doc_ref.session.circuit.clone();
-        let layout = doc_ref.session.layout.clone();
-        let erc_diags = doc_ref.session.erc();
+        let (circuit, layout, erc_diags) = {
+            let doc_ref = self.doc.read(cx);
+            (
+                doc_ref.session.circuit.clone(),
+                doc_ref.session.layout.clone(),
+                doc_ref.session.erc(),
+            )
+        };
+        let routed_nets = self.get_or_compute_routes(&circuit, &layout);
         let selection = self.wb.read(cx).selection.clone();
         let hovered = self.hovered.clone();
         let camera = self.camera;
@@ -1431,6 +1559,16 @@ impl Render for HybridCanvasPanel {
                                     })),
                             )
                             .child(
+                                Button::new("canvas-rotate")
+                                    .label("Rotate (R)")
+                                    .icon(IconName::RotateCw)
+                                    .xsmall()
+                                    .ghost()
+                                    .on_click(cx.listener(|this, _, _, cx| {
+                                        this.rotate_selected_unit(cx);
+                                    })),
+                            )
+                            .child(
                                 Button::new("canvas-drop-pin")
                                     .label(if drop_pin {
                                         "Click Canvas to Drop Pin..."
@@ -1486,6 +1624,11 @@ impl Render for HybridCanvasPanel {
                         if event.keystroke.key == "space" && !this.space_pan_mode {
                             this.space_pan_mode = true;
                             cx.notify();
+                        } else if event.keystroke.key == "r"
+                            && !event.keystroke.modifiers.platform
+                            && !event.keystroke.modifiers.control
+                        {
+                            this.rotate_selected_unit(cx);
                         }
                     }))
                     .on_key_up(cx.listener(|this, event: &KeyUpEvent, _, cx| {
@@ -1509,6 +1652,7 @@ impl Render for HybridCanvasPanel {
                                             &circuit,
                                             &layout,
                                             &ki_cache,
+                                            &routed_nets,
                                             &erc_diags,
                                             &selection,
                                             &hovered,
@@ -1538,6 +1682,7 @@ fn paint_sheet(
     circuit: &Circuit,
     layout: &SheetLayout,
     ki_cache: &KiSymbolCache,
+    routed_nets: &[RoutedNet],
     erc_diags: &[ErcDiagnostic],
     selection: &Selection,
     hovered: &Option<HoverTarget>,
@@ -1681,110 +1826,83 @@ fn paint_sheet(
         }
     }
 
-    // 3. Manhattan signal wires via paint_quad + junctions via PathBuilder
+    // 3. Obstacle-avoiding orthogonal A* signal wires + KiCad junction dots + local net labels
     let net_map: HashMap<Uuid, &circuit_core::Net> =
         circuit.nets.iter().map(|n| (n.id, n)).collect();
-    let mut net_pins: HashMap<Uuid, Vec<(f32, f32)>> = HashMap::new();
-    for u in &units {
-        for p in &u.pins {
-            if let PinState::Connected { net_id } = p.state {
-                net_pins.entry(net_id).or_default().push((p.wx, p.wy));
-            }
-        }
-    }
+    let label_bg = if is_dark {
+        hsla(0.61, 0.18, 0.14, 0.94)
+    } else {
+        hsla(0.12, 0.25, 0.98, 0.96)
+    };
 
-    for (net_id, pts) in &net_pins {
-        let Some(net) = net_map.get(net_id) else {
-            continue;
-        };
-        // Power rails and GND render as clean local rail flags instead of cross-sheet spaghetti
-        if net.is_power_rail || net.name.contains("12V") || net.name.eq_ignore_ascii_case("GND") {
-            continue;
-        }
-        if pts.len() < 2 {
-            continue;
-        }
-        let is_hl = highlighted_net_id == Some(*net_id);
+    for rnet in routed_nets {
+        let is_hl = highlighted_net_id == Some(rnet.net_id);
         let wire_col = if is_hl {
-            hsla(0.13, 0.95, 0.56, 1.0)
+            hsla(0.13, 0.95, 0.54, 1.0)
         } else if is_dark {
-            hsla(0.39, 0.62, 0.52, 0.85)
+            hsla(0.39, 0.65, 0.54, 0.92)
         } else {
-            hsla(0.39, 0.65, 0.34, 0.85)
+            hsla(0.35, 0.95, 0.26, 0.94)
         };
         let thickness = if is_hl {
             (2.8 * camera.zoom).clamp(2.0, 5.0)
         } else {
-            (1.6 * camera.zoom).clamp(1.2, 3.2)
+            (1.6 * camera.zoom).clamp(1.2, 3.0)
         };
 
-        // Prim's MST over pin points for clean orthogonal routing
-        let n = pts.len();
-        let mut in_tree = vec![false; n];
-        in_tree[0] = true;
-        let mut degree = vec![0usize; n];
-        let mut edges = Vec::with_capacity(n - 1);
-
-        for _ in 1..n {
-            let mut best = (0usize, 0usize, f32::MAX);
-            for i in 0..n {
-                if !in_tree[i] {
-                    continue;
-                }
-                for j in 0..n {
-                    if in_tree[j] {
-                        continue;
-                    }
-                    let d = (pts[i].0 - pts[j].0).abs() + (pts[i].1 - pts[j].1).abs();
-                    if d < best.2 {
-                        best = (i, j, d);
-                    }
-                }
-            }
-            in_tree[best.1] = true;
-            degree[best.0] += 1;
-            degree[best.1] += 1;
-            edges.push((best.0, best.1));
+        for &((x0, y0), (x1, y1)) in &rnet.segments {
+            paint_manhattan_segment(bounds, camera, x0, y0, x1, y1, thickness, wire_col, window);
         }
 
-        for &(a, b) in &edges {
-            let (ax, ay) = pts[a];
-            let (bx, by) = pts[b];
-            let mid_x = (ax + bx) * 0.5;
-            paint_manhattan_segment(bounds, camera, ax, ay, mid_x, ay, thickness, wire_col, window);
-            paint_manhattan_segment(bounds, camera, mid_x, ay, mid_x, by, thickness, wire_col, window);
-            paint_manhattan_segment(bounds, camera, mid_x, by, bx, by, thickness, wire_col, window);
+        for &(jx, jy) in &rnet.junctions {
+            let sp = camera.world_to_screen(bounds, jx, jy);
+            paint_filled_circle(sp, (3.2 * camera.zoom).clamp(2.4, 5.2), wire_col, window);
         }
 
-        // Paint junction dots where degree >= 3
-        for (idx, &deg) in degree.iter().enumerate() {
-            if deg >= 3 {
-                let sp = camera.world_to_screen(bounds, pts[idx].0, pts[idx].1);
-                paint_filled_circle(sp, (3.2 * camera.zoom).clamp(2.5, 5.5), wire_col, window);
-            }
+        // Local KiCad net-label flags (for TestPoints & very long cross-block jumps)
+        for &(wx, wy, dx, dy) in &rnet.local_labels {
+            let ex = wx + dx * 10.0;
+            let ey = wy + dy * 10.0;
+            paint_manhattan_segment(bounds, camera, wx, wy, ex, ey, thickness, wire_col, window);
+            let sp = camera.world_to_screen(bounds, ex, ey);
+            let fs = (8.0 * camera.zoom).clamp(7.0, 10.5);
+            let est_w = rnet.net_name.len() as f32 * fs * 0.6 + 8.0;
+            let pos = if dx < -0.5 {
+                point(sp.x - px(est_w + 2.0), sp.y - px(fs * 0.6))
+            } else if dx > 0.5 {
+                point(sp.x + px(4.0), sp.y - px(fs * 0.6))
+            } else if dy < -0.5 {
+                point(sp.x - px(est_w * 0.45), sp.y - px(fs + 6.0))
+            } else {
+                point(sp.x - px(est_w * 0.45), sp.y + px(4.0))
+            };
+            paint_pill_label(
+                &rnet.net_name,
+                pos,
+                fs,
+                wire_col,
+                label_bg,
+                font,
+                window,
+                cx,
+            );
         }
 
         // Paint net name pill ONLY when highlighted (hovered/selected) or zoomed way in
-        if is_hl || camera.zoom >= 1.75 {
-            if let Some(&(a, b)) = edges.first() {
-                let mx = (pts[a].0 + pts[b].0) * 0.5;
-                let my = (pts[a].1 + pts[b].1) * 0.5;
-                let sp = camera.world_to_screen(bounds, mx, my);
-                paint_pill_label(
-                    &net.name,
-                    point(sp.x + px(4.0), sp.y - px(12.0)),
-                    (9.0 * camera.zoom).clamp(8.5, 11.5),
-                    wire_col,
-                    if is_dark {
-                        hsla(0.0, 0.0, 0.10, 0.88)
-                    } else {
-                        hsla(0.0, 0.0, 1.0, 0.92)
-                    },
-                    font,
-                    window,
-                    cx,
-                );
-            }
+        if (is_hl || camera.zoom >= 1.75)
+            && let Some((mx, my)) = rnet.label_anchor
+        {
+            let sp = camera.world_to_screen(bounds, mx, my);
+            paint_pill_label(
+                &rnet.net_name,
+                point(sp.x + px(4.0), sp.y - px(12.0)),
+                (9.0 * camera.zoom).clamp(8.5, 11.5),
+                wire_col,
+                label_bg,
+                font,
+                window,
+                cx,
+            );
         }
     }
 
