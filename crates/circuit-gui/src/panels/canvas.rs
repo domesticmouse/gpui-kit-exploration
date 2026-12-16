@@ -1692,17 +1692,22 @@ fn paint_sheet(
             }
         }
 
-        // Paint net name pill on highlighted net or zoomed in
-        if is_hl || camera.zoom >= 0.95 {
+        // Paint net name pill ONLY when highlighted (hovered/selected) or zoomed way in
+        if is_hl || camera.zoom >= 1.75 {
             if let Some(&(a, b)) = edges.first() {
                 let mx = (pts[a].0 + pts[b].0) * 0.5;
                 let my = (pts[a].1 + pts[b].1) * 0.5;
                 let sp = camera.world_to_screen(bounds, mx, my);
-                paint_label(
+                paint_pill_label(
                     &net.name,
-                    point(sp.x + px(3.0), sp.y - px(12.0)),
-                    (9.0 * camera.zoom).clamp(8.0, 12.0),
+                    point(sp.x + px(4.0), sp.y - px(12.0)),
+                    (9.0 * camera.zoom).clamp(8.5, 11.5),
                     wire_col,
+                    if is_dark {
+                        hsla(0.0, 0.0, 0.10, 0.88)
+                    } else {
+                        hsla(0.0, 0.0, 1.0, 0.92)
+                    },
                     font,
                     window,
                     cx,
@@ -1758,23 +1763,23 @@ fn paint_sheet(
 
         paint_unit_symbol(bounds, camera, u, sym_bg, stroke_col, is_selected, is_dark, window);
 
-        // Unit refdes & value labels
-        let top_pt = camera.world_to_screen(bounds, u.cx - u.half_w, u.cy - u.half_h - 14.0);
+        // Unit refdes & value labels (compact, centered above/below body)
+        let top_pt = camera.world_to_screen(bounds, u.cx - u.half_w, u.cy - u.half_h - 11.0);
         paint_label(
             &u.label,
             top_pt,
-            (10.5 * camera.zoom).clamp(8.5, 14.0),
+            (9.5 * camera.zoom).clamp(8.0, 13.0),
             if is_selected { primary } else { fg },
             font,
             window,
             cx,
         );
-        if camera.zoom >= 0.65 {
-            let bot_pt = camera.world_to_screen(bounds, u.cx - u.half_w, u.cy + u.half_h + 3.0);
+        if is_selected || is_hovered || camera.zoom >= 1.15 {
+            let bot_pt = camera.world_to_screen(bounds, u.cx - u.half_w, u.cy + u.half_h + 2.0);
             paint_label(
                 &u.value,
                 bot_pt,
-                (9.0 * camera.zoom).clamp(7.5, 11.5),
+                (8.0 * camera.zoom).clamp(7.0, 10.5),
                 muted,
                 font,
                 window,
@@ -1826,13 +1831,13 @@ fn paint_sheet(
                 }
             };
             let radius = if pin_sel || pin_hov {
-                (4.6 * camera.zoom).clamp(3.5, 7.0)
+                (4.2 * camera.zoom).clamp(3.2, 6.5)
             } else {
-                (3.0 * camera.zoom).clamp(2.2, 5.0)
+                (2.3 * camera.zoom).clamp(1.8, 4.0)
             };
             paint_filled_circle(p_screen, radius, pin_col, window);
 
-            // Power rail / GND flag at pin
+            // Power rail / GND flag placed cleanly OUTSIDE the pin away from symbol body
             if let PinState::Connected { net_id } = p.state
                 && let Some(net) = net_map.get(&net_id)
                 && (net.is_power_rail
@@ -1843,31 +1848,50 @@ fn paint_sheet(
                 let rail_col = if is_hl {
                     hsla(0.13, 0.95, 0.58, 1.0)
                 } else if net.name.starts_with('+') {
-                    hsla(0.0, 0.80, 0.58, 1.0)
+                    hsla(0.0, 0.78, 0.54, 0.92)
                 } else if net.name.starts_with('-') {
-                    hsla(0.58, 0.80, 0.62, 1.0)
+                    hsla(0.58, 0.78, 0.56, 0.92)
                 } else {
-                    hsla(0.38, 0.65, 0.48, 1.0)
+                    hsla(0.38, 0.55, 0.44, 0.85)
                 };
-                paint_label(
-                    &net.name,
-                    point(p_screen.x + px(4.0), p_screen.y - px(10.0)),
-                    (8.8 * camera.zoom).clamp(7.5, 11.5),
-                    rail_col,
-                    font,
-                    window,
-                    cx,
-                );
+                // Shorten verbose rail names at low zoom; show full name when zoomed/highlighted
+                let short_lbl: &str = if is_hl || pin_sel || pin_hov || camera.zoom >= 1.35 {
+                    net.name.as_str()
+                } else if net.name.eq_ignore_ascii_case("GND") {
+                    "⏚"
+                } else if net.name == "+12V" {
+                    "+12V"
+                } else if net.name == "-12V" {
+                    "-12V"
+                } else if net.name.starts_with('+') {
+                    "+12*"
+                } else {
+                    "-12*"
+                };
+                let dx_dir = p.wx - p.stub_x;
+                let dy_dir = p.wy - p.stub_y;
+                let fs = (7.8 * camera.zoom).clamp(7.0, 10.5);
+                let est_w = short_lbl.len() as f32 * fs * 0.58;
+                let lbl_pos = if dx_dir < -0.5 {
+                    point(p_screen.x - px(est_w + 4.0), p_screen.y - px(fs * 0.55))
+                } else if dx_dir > 0.5 {
+                    point(p_screen.x + px(4.0), p_screen.y - px(fs * 0.55))
+                } else if dy_dir < -0.5 {
+                    point(p_screen.x - px(est_w * 0.5), p_screen.y - px(fs + 4.0))
+                } else {
+                    point(p_screen.x - px(est_w * 0.5), p_screen.y + px(4.0))
+                };
+                paint_label(short_lbl, lbl_pos, fs, rail_col, font, window, cx);
             }
 
-            // Pin number inside body when zoomed in
-            if camera.zoom >= 0.85 {
+            // Pin number ONLY when hovered/selected or zoomed way in
+            if pin_sel || pin_hov || is_selected || is_hovered || camera.zoom >= 1.55 {
                 let mid_x = (p_screen.x + s_screen.x) * 0.5;
                 let mid_y = (p_screen.y + s_screen.y) * 0.5;
                 paint_label(
                     &p.pin_number,
-                    point(mid_x - px(3.0), mid_y - px(9.0)),
-                    (8.0 * camera.zoom).clamp(7.0, 10.5),
+                    point(mid_x - px(2.5), mid_y - px(8.5)),
+                    (7.5 * camera.zoom).clamp(6.8, 10.0),
                     muted,
                     font,
                     window,
@@ -1930,12 +1954,17 @@ fn paint_sheet(
             window,
             cx,
         );
-        if is_sel || is_hov || camera.zoom >= 0.95 {
-            paint_label(
+        if is_sel || is_hov {
+            paint_pill_label(
                 &rp.title,
-                point(sp.x + px(r + 4.0), sp.y - px(6.0)),
-                (9.0 * camera.zoom).clamp(8.0, 11.5),
+                point(sp.x + px(r + 5.0), sp.y - px(7.0)),
+                (9.5 * camera.zoom).clamp(8.5, 12.0),
                 base_col,
+                if is_dark {
+                    hsla(0.0, 0.0, 0.10, 0.92)
+                } else {
+                    hsla(0.0, 0.0, 1.0, 0.95)
+                },
                 font,
                 window,
                 cx,
@@ -2130,6 +2159,51 @@ fn paint_label(
     let _ = shaped.paint(origin, px(font_size * 1.25), TextAlign::Left, None, window, cx);
 }
 
+#[allow(clippy::too_many_arguments)]
+fn paint_pill_label(
+    text: &str,
+    origin: Point<Pixels>,
+    font_size: f32,
+    color: Hsla,
+    bg: Hsla,
+    font: &Font,
+    window: &mut Window,
+    cx: &mut App,
+) {
+    if text.is_empty() {
+        return;
+    }
+    let run = TextRun {
+        len: text.len(),
+        font: font.clone(),
+        color,
+        background_color: None,
+        underline: None,
+        strikethrough: None,
+    };
+    let shaped = window.text_system().shape_line(
+        SharedString::from(text.to_string()),
+        px(font_size),
+        &[run],
+        None,
+    );
+    let pad_x = px(4.0);
+    let pad_y = px(2.0);
+    let pill = Bounds::new(
+        point(origin.x - pad_x, origin.y - pad_y),
+        size(shaped.width + pad_x * 2.0, px(font_size * 1.25) + pad_y * 2.0),
+    );
+    window.paint_quad(PaintQuad {
+        bounds: pill,
+        corner_radii: Corners::all(px(3.0)),
+        background: bg.into(),
+        border_widths: Edges::all(px(1.0)),
+        border_color: color.opacity(0.45),
+        border_style: BorderStyle::Solid,
+    });
+    let _ = shaped.paint(origin, px(font_size * 1.25), TextAlign::Left, None, window, cx);
+}
+
 fn build_unit_geoms(circuit: &Circuit, layout: &SheetLayout) -> Vec<UnitGeom> {
     let mut out = Vec::new();
     let mut fallback_idx = 0usize;
@@ -2146,26 +2220,27 @@ fn build_unit_geoms(circuit: &Circuit, layout: &SheetLayout) -> Vec<UnitGeom> {
             };
 
             let (half_w, half_h) = if comp.symbol_id.contains("TL074") && unit.unit_number <= 4 {
-                (30.0, 26.0)
+                (22.0, 19.0)
             } else if comp.symbol_id.contains("TL074") && unit.unit_number == 5 {
-                (28.0, 20.0)
+                (20.0, 14.0)
             } else if comp.symbol_id.contains("TestPoint") {
-                (11.0, 11.0)
+                (8.0, 8.0)
             } else if unit.pins.len() <= 2 {
-                (20.0, 10.0)
+                (14.0, 6.5)
             } else if unit.pins.len() <= 4 {
-                (24.0, 18.0)
+                (18.0, 13.0)
             } else {
-                (32.0, ((unit.pins.len() as f32 * 0.5).ceil() * 10.0).max(24.0))
+                (24.0, ((unit.pins.len() as f32 * 0.5).ceil() * 8.0).max(20.0))
             };
 
+            let stub_len = 6.0_f32;
             let mut pins = Vec::with_capacity(unit.pins.len());
             if comp.symbol_id.contains("TL074") && unit.unit_number <= 4 {
                 for p in &unit.pins {
                     let (wx, wy, sx, sy) = match p.name.as_str() {
-                        "+" => (cx - half_w - 10.0, cy - 11.0, cx - half_w, cy - 11.0),
-                        "-" => (cx - half_w - 10.0, cy + 11.0, cx - half_w, cy + 11.0),
-                        _ => (cx + half_w + 10.0, cy, cx + half_w, cy),
+                        "+" => (cx - half_w - stub_len, cy - 8.0, cx - half_w, cy - 8.0),
+                        "-" => (cx - half_w - stub_len, cy + 8.0, cx - half_w, cy + 8.0),
+                        _ => (cx + half_w + stub_len, cy, cx + half_w, cy),
                     };
                     pins.push(PinGeom {
                         component_id: comp.id,
@@ -2183,9 +2258,9 @@ fn build_unit_geoms(circuit: &Circuit, layout: &SheetLayout) -> Vec<UnitGeom> {
                 for p in &unit.pins {
                     let is_pos = p.number == "4" || p.name.contains('+');
                     let (wx, wy, sx, sy) = if is_pos {
-                        (cx, cy - half_h - 10.0, cx, cy - half_h)
+                        (cx, cy - half_h - stub_len, cx, cy - half_h)
                     } else {
-                        (cx, cy + half_h + 10.0, cx, cy + half_h)
+                        (cx, cy + half_h + stub_len, cx, cy + half_h)
                     };
                     pins.push(PinGeom {
                         component_id: comp.id,
@@ -2208,16 +2283,16 @@ fn build_unit_geoms(circuit: &Circuit, layout: &SheetLayout) -> Vec<UnitGeom> {
                     pin_name: p.name.clone(),
                     state: p.state.clone(),
                     wx: cx,
-                    wy: cy + half_h + 8.0,
+                    wy: cy + half_h + stub_len,
                     stub_x: cx,
                     stub_y: cy + half_h,
                 });
             } else if unit.pins.len() == 2 {
                 for (i, p) in unit.pins.iter().enumerate() {
                     let (wx, sx) = if i == 0 {
-                        (cx - half_w - 10.0, cx - half_w)
+                        (cx - half_w - stub_len, cx - half_w)
                     } else {
-                        (cx + half_w + 10.0, cx + half_w)
+                        (cx + half_w + stub_len, cx + half_w)
                     };
                     pins.push(PinGeom {
                         component_id: comp.id,
@@ -2241,8 +2316,8 @@ fn build_unit_geoms(circuit: &Circuit, layout: &SheetLayout) -> Vec<UnitGeom> {
                         } else {
                             (i as f32 / (left_count - 1) as f32) * 2.0 - 1.0
                         };
-                        let y = cy + frac * (half_h - 6.0);
-                        (cx - half_w - 10.0, y, cx - half_w, y)
+                        let y = cy + frac * (half_h - 4.0);
+                        (cx - half_w - stub_len, y, cx - half_w, y)
                     } else {
                         let ri = i - left_count;
                         let frac = if right_count <= 1 {
@@ -2250,8 +2325,8 @@ fn build_unit_geoms(circuit: &Circuit, layout: &SheetLayout) -> Vec<UnitGeom> {
                         } else {
                             (ri as f32 / (right_count - 1) as f32) * 2.0 - 1.0
                         };
-                        let y = cy + frac * (half_h - 6.0);
-                        (cx + half_w + 10.0, y, cx + half_w, y)
+                        let y = cy + frac * (half_h - 4.0);
+                        (cx + half_w + stub_len, y, cx + half_w, y)
                     };
                     pins.push(PinGeom {
                         component_id: comp.id,
@@ -2366,10 +2441,10 @@ fn block_bounds(block_id: Uuid, units: &[UnitGeom]) -> Option<(f32, f32, f32, f3
     for u in units {
         if u.block_id == Some(block_id) {
             found = true;
-            min_x = min_x.min(u.cx - u.half_w - 34.0);
-            max_x = max_x.max(u.cx + u.half_w + 34.0);
-            min_y = min_y.min(u.cy - u.half_h - 32.0);
-            max_y = max_y.max(u.cy + u.half_h + 26.0);
+            min_x = min_x.min(u.cx - u.half_w - 18.0);
+            max_x = max_x.max(u.cx + u.half_w + 18.0);
+            min_y = min_y.min(u.cy - u.half_h - 24.0);
+            max_y = max_y.max(u.cy + u.half_h + 16.0);
         }
     }
 
