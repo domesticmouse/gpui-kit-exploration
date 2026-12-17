@@ -116,8 +116,13 @@ pub fn route_signal_nets(
         max_gy += 14;
     }
 
-    // Track occupied cells across already-routed nets to discourage overlaps & crossings.
-    let mut foreign_cells: HashMap<GridPt, i32> = HashMap::new();
+    // Track occupied grid edges & per-cell directions across already-routed nets:
+    // - Collinear overlap on any foreign edge is HARD-FORBIDDEN (wires can never run on top of each other).
+    // - Perpendicular crossings are allowed with a penalty, while same-direction collinear travel or
+    //   sharing a corner with a foreign net is forbidden.
+    let mut foreign_edges: HashSet<(GridPt, GridPt)> = HashSet::new();
+    let mut foreign_horiz_cells: HashSet<GridPt> = HashSet::new();
+    let mut foreign_vert_cells: HashSet<GridPt> = HashSet::new();
     let mut results = Vec::with_capacity(nets.len());
 
     // Route shorter nets first so local feedback loops get the cleanest straightest paths.
@@ -171,7 +176,8 @@ pub fn route_signal_nets(
             continue;
         }
 
-        // Compute outward stub endpoints on the grid for every pin.
+        // Compute outward stub endpoints on the grid for every pin, avoiding cells already
+        // claimed by another net's parallel track.
         let stub_len = GRID_STEP * 1.1;
         let pin_stubs: Vec<(GridPt, (f32, f32))> = active_pins
             .iter()
@@ -179,12 +185,16 @@ pub fn route_signal_nets(
                 let sx = p.wx + p.dir_x * stub_len;
                 let sy = p.wy + p.dir_y * stub_len;
                 let mut gp = to_grid(sx, sy);
-                // If the snapped stub still lands inside an obstacle, nudge 1 grid cell outward.
-                if blocked_cells.contains(&gp) {
-                    gp = GridPt(
-                        gp.0 + p.dir_x.round() as i32,
-                        gp.1 + p.dir_y.round() as i32,
-                    );
+                let step_x = p.dir_x.round() as i32;
+                let step_y = p.dir_y.round() as i32;
+                for _ in 0..4 {
+                    let blocked_here = blocked_cells.contains(&gp)
+                        || foreign_horiz_cells.contains(&gp)
+                        || foreign_vert_cells.contains(&gp);
+                    if !blocked_here || (step_x == 0 && step_y == 0) {
+                        break;
+                    }
+                    gp = GridPt(gp.0 + step_x, gp.1 + step_y);
                 }
                 (gp, from_grid(gp))
             })
@@ -242,7 +252,9 @@ pub fn route_signal_nets(
                 max_gy,
                 &blocked_cells,
                 &own_cells,
-                &foreign_cells,
+                &foreign_edges,
+                &foreign_horiz_cells,
+                &foreign_vert_cells,
             );
 
             routed_pin_flags[a] = true;
@@ -313,8 +325,15 @@ pub fn route_signal_nets(
             routed.label_anchor = Some(((ux + vx) * 0.5, (uy + vy) * 0.5));
         }
 
-        for pt in own_cells {
-            *foreign_cells.entry(pt).or_insert(0) += 1;
+        for &(u, v) in &grid_edges {
+            foreign_edges.insert((u, v));
+            if u.1 == v.1 {
+                foreign_horiz_cells.insert(u);
+                foreign_horiz_cells.insert(v);
+            } else {
+                foreign_vert_cells.insert(u);
+                foreign_vert_cells.insert(v);
+            }
         }
 
         results.push(routed);
@@ -333,7 +352,9 @@ fn astar_route(
     max_gy: i32,
     blocked: &HashSet<GridPt>,
     own_cells: &HashSet<GridPt>,
-    foreign_cells: &HashMap<GridPt, i32>,
+    foreign_edges: &HashSet<(GridPt, GridPt)>,
+    foreign_horiz: &HashSet<GridPt>,
+    foreign_vert: &HashSet<GridPt>,
 ) -> Vec<GridPt> {
     if start == goal {
         return vec![start];
@@ -368,7 +389,7 @@ fn astar_route(
             break;
         }
         expansions += 1;
-        if expansions > 5000 {
+        if expansions > 8000 {
             break;
         }
         if let Some(&known) = g_score.get(&(cur.pt, cur.dir))
@@ -383,22 +404,52 @@ fn astar_route(
                 continue;
             }
 
+            // HARD INVARIANT 1: Never run collinearly on top of another net's wire segment.
+            let edge_key = if (cur.pt.0, cur.pt.1) < (next.0, next.1) {
+                (cur.pt, next)
+            } else {
+                (next, cur.pt)
+            };
+            if foreign_edges.contains(&edge_key) {
+                continue;
+            }
+
+            // HARD INVARIANT 2: Do not turn on a vertex already occupied by a foreign wire
+            // (only straight perpendicular crossings are allowed, never shared corners).
+            let turning = cur.dir != Dir::None && cur.dir != ndir;
+            if turning && (foreign_horiz.contains(&cur.pt) || foreign_vert.contains(&cur.pt)) {
+                continue;
+            }
+
             // Base step cost = 10; sharing own net = 2 (encourages clean T-junctions)
             let mut step = if own_cells.contains(&next) { 2 } else { 10 };
 
             // Bend penalty keeps wires straight and crisp
-            if cur.dir != Dir::None && cur.dir != ndir {
-                step += 14;
+            if turning {
+                step += 16;
             }
 
             // Strongly avoid cutting through component bodies (allow start/goal endpoints)
             if next != goal && blocked.contains(&next) {
-                step += 450;
+                step += 500;
             }
 
-            // Discourage overlapping/crossing other nets
-            if let Some(&cnt) = foreign_cells.get(&next) {
-                step += 28 * cnt;
+            // Perpendicular crossing of a foreign wire is allowed, with a penalty to minimize crossings;
+            // entering a cell that already has a same-direction foreign wire is heavily penalized.
+            let same_dir_foreign = match ndir {
+                Dir::Horiz => foreign_horiz.contains(&next),
+                Dir::Vert => foreign_vert.contains(&next),
+                Dir::None => false,
+            };
+            let perp_foreign = match ndir {
+                Dir::Horiz => foreign_vert.contains(&next),
+                Dir::Vert => foreign_horiz.contains(&next),
+                Dir::None => false,
+            };
+            if same_dir_foreign && next != goal {
+                step += 250;
+            } else if perp_foreign {
+                step += 55;
             }
 
             let ng = cur.g + step;
@@ -429,5 +480,55 @@ fn astar_route(
         // Fallback clean L-bend if search budget exceeded
         let mid = GridPt(goal.0, start.1);
         vec![start, mid, goal]
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn parallel_nets_never_overlap_collinearly() {
+        let net_a = Uuid::new_v4();
+        let net_b = Uuid::new_v4();
+        let nets = vec![
+            (
+                net_a,
+                "U1A_IN_P".to_string(),
+                vec![
+                    RoutePin { wx: 100.0, wy: 100.0, dir_x: -1.0, dir_y: 0.0, is_test_point: false },
+                    RoutePin { wx: 40.0, wy: 180.0, dir_x: 1.0, dir_y: 0.0, is_test_point: false },
+                ],
+            ),
+            (
+                net_b,
+                "U1A_IN_N".to_string(),
+                vec![
+                    RoutePin { wx: 100.0, wy: 120.0, dir_x: -1.0, dir_y: 0.0, is_test_point: false },
+                    RoutePin { wx: 40.0, wy: 200.0, dir_x: 1.0, dir_y: 0.0, is_test_point: false },
+                ],
+            ),
+        ];
+        let routed = route_signal_nets(&nets, &[]);
+        assert_eq!(routed.len(), 2);
+
+        // Collect normalized grid edges per net and assert zero shared collinear edges.
+        let mut seen: HashSet<((i32, i32), (i32, i32))> = HashSet::new();
+        for rnet in &routed {
+            let mut net_edges: HashSet<((i32, i32), (i32, i32))> = HashSet::new();
+            for &((x0, y0), (x1, y1)) in &rnet.segments {
+                let a = (x0.round() as i32, y0.round() as i32);
+                let b = (x1.round() as i32, y1.round() as i32);
+                let key = if a < b { (a, b) } else { (b, a) };
+                net_edges.insert(key);
+            }
+            for e in net_edges {
+                assert!(
+                    seen.insert(e),
+                    "collinear wire overlap detected on segment {:?}",
+                    e
+                );
+            }
+        }
     }
 }
