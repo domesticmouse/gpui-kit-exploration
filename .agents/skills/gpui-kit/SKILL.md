@@ -26,8 +26,10 @@ Verified patterns and sharp edges from `gpui-kit 1.0.0` (pinning `gpui = "=0.3.0
   ```
   - Always attach `.with_assets(gpui_kit::assets::Assets)` or bundled icons render blank.
   - Always open windows with `gpui_kit::open_window(...)` so `base::Root` is mounted — `WindowExt::open_dialog`, `open_sheet`, and `push_notification` will silently fail without it.
-  - **Quit when the last window closes (macOS)**: GPUI apps stay resident after closing the window (keeping any `AF_UNIX` IPC lockfile held) unless you wire:
+  - **Quit cleanly on macOS (`Cmd+Q` + last window close)**: GPUI neither quits when the last window closes nor binds `cmd-q` by default on macOS (leaving any `AF_UNIX` IPC lockfile held). Always wire both:
     ```rust
+    cx.on_action(|_: &Quit, cx| cx.quit());
+    cx.bind_keys([KeyBinding::new("cmd-q", Quit, None)]);
     cx.on_window_closed(|cx, _window_id| {
         if cx.windows().is_empty() {
             cx.quit();
