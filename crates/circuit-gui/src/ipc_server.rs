@@ -1,11 +1,13 @@
 use circuit_core::{
-    DocumentSession, ExecutionMode, Request, Response, acquire_ipc_lock,
+    DocumentSession, ExecutionMode, LayoutPoint, LayoutUnit, MutationOp, Request, Response,
+    ReviewOwner, ReviewPinTargetInput, UndoSnapshot, acquire_ipc_lock,
 };
 use futures_lite::io::{AsyncBufReadExt, AsyncWriteExt, BufReader};
 use gpui_kit::*;
 use std::fs::{self, File};
 use std::os::unix::fs::PermissionsExt;
 use std::path::PathBuf;
+use uuid::Uuid;
 
 /// GPUI entity wrapping the authoritative `DocumentSession` for all prototypes.
 pub struct CircuitDocument {
@@ -45,6 +47,89 @@ impl CircuitDocument {
         self.session.save_to_disk()?;
         cx.notify();
         Ok(())
+    }
+
+    pub fn apply_ops(
+        &mut self,
+        summary: impl Into<String>,
+        ops: Vec<MutationOp>,
+        cx: &mut Context<Self>,
+    ) -> std::result::Result<(), String> {
+        match self.session.apply_batch(None, Some(summary.into()), &ops) {
+            Ok(_) => {
+                cx.notify();
+                Ok(())
+            }
+            Err(err) => Err(format!("{}: {}", err.code, err.message)),
+        }
+    }
+
+    /// Commit a drag-grouped unit move as a single undoable step in `DocumentSession`.
+    pub fn commit_drag_move(
+        &mut self,
+        unit_id: Uuid,
+        before: LayoutUnit,
+        after: LayoutUnit,
+        label: String,
+        cx: &mut Context<Self>,
+    ) {
+        let mut before_layout = self.session.layout.clone();
+        before_layout.units.insert(unit_id, before);
+
+        self.session.undo_stack.push(UndoSnapshot {
+            label: label.clone(),
+            circuit: self.session.circuit.clone(),
+            layout: before_layout,
+        });
+        self.session.redo_stack.clear();
+
+        self.session.layout.units.insert(unit_id, after);
+        self.session.circuit.revision += 1;
+        self.session.dirty = true;
+        self.session.last_event = Some(format!("{label} -> rev {}", self.session.circuit.revision));
+        cx.notify();
+    }
+
+    /// Add a semantic Review Pin and optionally anchor its 2D Sheet Layout coordinate in one undo step.
+    pub fn add_review_pin_at(
+        &mut self,
+        target: ReviewPinTargetInput,
+        owner: ReviewOwner,
+        author: String,
+        title: String,
+        body: String,
+        pos: Option<LayoutPoint>,
+        cx: &mut Context<Self>,
+    ) -> Result<Uuid, String> {
+        let summary = format!("Add review pin: {title}");
+        let res = self.session.apply_batch(
+            None,
+            Some(summary),
+            &[MutationOp::AddReviewPin {
+                target,
+                owner,
+                author,
+                title,
+                body,
+            }],
+        );
+        match res {
+            Ok(_) => {
+                let pin_id = self
+                    .session
+                    .circuit
+                    .review_pins
+                    .last()
+                    .map(|p| p.id)
+                    .ok_or_else(|| "Review pin missing after batch".to_string())?;
+                if let Some(pt) = pos {
+                    self.session.layout.review_pins.insert(pin_id, pt);
+                }
+                cx.notify();
+                Ok(pin_id)
+            }
+            Err(err) => Err(err.message),
+        }
     }
 }
 

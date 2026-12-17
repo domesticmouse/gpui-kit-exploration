@@ -1000,6 +1000,7 @@ dependencies = [
  "futures-lite",
  "gpui-kit",
  "serde_json",
+ "uuid",
 ]
 
 [[package]]
