@@ -43,12 +43,15 @@ Verified patterns and sharp edges from `gpui-kit 1.0.0` (pinning `gpui = "=0.3.0
 ## 2. Icons, Traits & Borrow Patterns
 
 - **Use `gpui_kit::assets::IconName` for Lucide icons**: `gpui_kit::component::IconName` is only a small legacy subset (missing `GitBranch`, `MessageSquare`, `Save`, `Table`, `SunMoon`, etc.). Import `gpui_kit::assets::IconName` — `Icon::new(...)` and `CommandItem::icon(...)` accept it via `IconNamed`. Note it is `Clone` (not `Copy`), so pass `icon.clone()`.
-- **Fluent builders**: Import `gpui_kit::prelude::FluentBuilder as _` whenever using `.when(...)` or `.when_some(...)`.
+- **Fluent & base traits**:
+  - Import `gpui_kit::prelude::FluentBuilder as _` whenever using `.when(...)` or `.when_some(...)`.
+  - Import `gpui_kit::base::Selectable` for `.selected(bool)` on `Button` (otherwise `rustc` reports `selected` is a private field, not a method) and `gpui_kit::base::StyledExt` for `.font_semibold()`.
 - **`#[test]` macro shadow**: `use gpui_kit::*;` shadows Rust's built-in `#[test]` with `gpui_kit::test` (causing `recursion limit reached while expanding #[test]` on standard unit tests). Annotate plain unit tests with `#[::core::prelude::v1::test]` (or keep `use gpui_kit::*;` out of test modules).
 - **Subscription lifetimes**: Both `cx.observe(...)` and `cx.subscribe_in(...)` return a `Subscription` that unsubscribes on drop. Store them in `_subscriptions: Vec<Subscription>` on the owning view struct.
 - **No entity re-entrancy**: Updating entity `A` from inside `A.update(cx, ...)` panics at runtime (leased-out entity). Never call `table.update` from inside a `TableDelegate` method; mutate `delegate_mut()` or defer cross-entity updates.
 - **Avoiding `cx` borrow conflicts in `render`**:
   - Extract `Copy` colors (`let bg = cx.theme().background; let border = cx.theme().border;`) before calling `&mut self` helpers or `cx.listener(...)`.
+  - **Rust 2024 `impl IntoElement` helpers**: helper methods like `fn render_hud(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement` implicitly capture `&mut self`/`window`/`cx` in Rust 2024, causing `E0499`/`E0502` when calling multiple helpers or `cx.listener(...)` in the same `render()`. Return concrete types (`Div`, `Stateful<Div>`, `AnyElement`) or `+ use<>` instead.
   - When rendering nested lists with click handlers (e.g., units → pins → net buttons), build `Vec<Div>` / `Vec<Button>` with `for` loops instead of nested `.map(move |...|)` closures so `&mut Context<Self>` is never moved into an `FnMut` closure.
   - Focus an entity with `entity.update(cx, |s, cx| s.focus(window, cx))` rather than `entity.read(cx).focus(window, cx)` (avoids simultaneous `&App` and `&mut Context` borrow).
 - **Hover repaint performance**: Call `cx.notify(view)` on pointer hover/move; reserve `window.refresh()` for global theme/window changes so sibling views keep their layout/paint caches.

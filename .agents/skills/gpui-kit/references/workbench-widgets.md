@@ -35,6 +35,7 @@
 - Build grouped `CommandGroup::new().label(...).item(CommandItem::new().label(...).keywords(...).icon(icon.clone()))` alongside a parallel `Vec<Vec<MyAction>>` indexed by `IndexPath { section, row }` (local filtering never alters `IndexPath` coordinates passed to `on_confirm`).
 - `Command` is not `Clone`: construct `Command::new(&cmd_state)` **inside** the `window.open_dialog(cx, move |dialog, _, _| ...)` closure (cloning the `Vec<CommandGroup>` and action map) and render via `dialog.width(px(600.)).p_0().overlay_closable(true).close_button(false).child(cmd)`.
 - Inside `on_confirm`, dispatch the action, call `window.close_dialog(cx)`, and refocus the root view so keyboard shortcuts remain active.
+- Bind `KeyBinding::new("cmd-k", OpenCommandPalette, None)` in the global (`None`) key context (with `.on_action(...)` on the root view) so `Cmd+K` works regardless of which floating HUD or panel currently holds focus.
 
 ## `v_form` Inspector
 
