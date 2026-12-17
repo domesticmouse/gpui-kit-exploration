@@ -799,6 +799,18 @@ impl HybridCanvasPanel {
         }
     }
 
+    fn on_pinch(
+        &mut self,
+        event: &PinchEvent,
+        _window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let factor = (1.0 + event.delta).clamp(0.70, 1.40);
+        self.zoom_by(factor, Some(event.position));
+        cx.stop_propagation();
+        cx.notify();
+    }
+
     fn on_scroll_wheel(
         &mut self,
         event: &ScrollEvent,
@@ -1018,6 +1030,7 @@ impl HybridCanvasPanel {
                         .on_mouse_move(|_, _, cx| cx.stop_propagation())
                         .on_mouse_up(MouseButton::Left, |_, _, cx| cx.stop_propagation())
                         .on_scroll(|_, _, cx| cx.stop_propagation())
+                        .on_pinch(|_, _, cx| cx.stop_propagation())
                         .child(
                             h_flex()
                                 .justify_between()
@@ -1208,6 +1221,7 @@ impl HybridCanvasPanel {
                         .on_mouse_move(|_, _, cx| cx.stop_propagation())
                         .on_mouse_up(MouseButton::Left, |_, _, cx| cx.stop_propagation())
                         .on_scroll(|_, _, cx| cx.stop_propagation())
+                        .on_pinch(|_, _, cx| cx.stop_propagation())
                         .child(
                             h_flex()
                                 .justify_between()
@@ -1325,6 +1339,7 @@ impl HybridCanvasPanel {
                         .on_mouse_move(|_, _, cx| cx.stop_propagation())
                         .on_mouse_up(MouseButton::Left, |_, _, cx| cx.stop_propagation())
                         .on_scroll(|_, _, cx| cx.stop_propagation())
+                        .on_pinch(|_, _, cx| cx.stop_propagation())
                         .child(
                             h_flex()
                                 .justify_between()
@@ -1665,6 +1680,7 @@ impl Render for HybridCanvasPanel {
                     .on_mouse_up(MouseButton::Left, cx.listener(Self::on_mouse_up))
                     .on_mouse_up(MouseButton::Middle, cx.listener(Self::on_mouse_up))
                     .on_scroll(cx.listener(Self::on_scroll_wheel))
+                    .on_pinch(cx.listener(Self::on_pinch))
                     .child(
                         canvas(
                             move |bounds, _window, _cx| {
