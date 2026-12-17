@@ -517,7 +517,7 @@ impl HybridCanvasPanel {
             )
         });
         let (wx_before, wy_before) = self.camera.screen_to_world(bounds, anchor);
-        let new_zoom = (self.camera.zoom * factor).clamp(0.25, 3.5);
+        let new_zoom = (self.camera.zoom * factor).clamp(0.20, 6.0);
         self.camera.zoom = new_zoom;
         let lx: f32 = (anchor.x - bounds.origin.x).into();
         let ly: f32 = (anchor.y - bounds.origin.y).into();
@@ -805,19 +805,28 @@ impl HybridCanvasPanel {
         _window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        let delta = event.delta.pixel_delta(px(20.0));
-        let dx: f32 = delta.x.into();
-        let dy: f32 = delta.y.into();
+        let zoom_modifier =
+            event.modifiers.platform || event.modifiers.control || event.modifiers.alt;
 
-        if event.modifiers.platform || event.modifiers.control {
-            // Cmd/Ctrl + wheel (or macOS pinch) -> zoom around cursor
-            let factor = (1.0 + dy * 0.0045).clamp(0.75, 1.35);
-            self.zoom_by(factor, Some(event.position));
-        } else {
-            // Trackpad two-finger scroll -> pan
-            self.camera.pan_x -= dx / self.camera.zoom;
-            self.camera.pan_y -= dy / self.camera.zoom;
+        match event.delta {
+            ScrollDelta::Lines(lines) => {
+                // Discrete mouse wheel zooms around cursor (KiCad convention)
+                let factor = (1.0 + lines.y * 0.14).clamp(0.72, 1.38);
+                self.zoom_by(factor, Some(event.position));
+            }
+            ScrollDelta::Pixels(px_delta) => {
+                let dx: f32 = px_delta.x.into();
+                let dy: f32 = px_delta.y.into();
+                if zoom_modifier {
+                    let factor = (1.0 + dy * 0.012).clamp(0.75, 1.35);
+                    self.zoom_by(factor, Some(event.position));
+                } else {
+                    self.camera.pan_x -= dx / self.camera.zoom;
+                    self.camera.pan_y -= dy / self.camera.zoom;
+                }
+            }
         }
+        cx.stop_propagation();
         cx.notify();
     }
 
@@ -1490,6 +1499,42 @@ impl Render for HybridCanvasPanel {
             .size_full()
             .bg(bg)
             .track_focus(&self.focus_handle)
+            .on_key_down(cx.listener(|this, event: &KeyDownEvent, _, cx| {
+                let mods = event.keystroke.modifiers;
+                if mods.platform || mods.control {
+                    return;
+                }
+                match event.keystroke.key.as_str() {
+                    "space" => {
+                        if !this.space_pan_mode {
+                            this.space_pan_mode = true;
+                            cx.notify();
+                        }
+                    }
+                    "r" => {
+                        this.rotate_selected_unit(cx);
+                    }
+                    "=" | "+" => {
+                        this.zoom_by(1.22, None);
+                        cx.notify();
+                    }
+                    "-" => {
+                        this.zoom_by(0.82, None);
+                        cx.notify();
+                    }
+                    "0" | "f" => {
+                        this.fit_to_circuit(cx);
+                        cx.notify();
+                    }
+                    _ => {}
+                }
+            }))
+            .on_key_up(cx.listener(|this, event: &KeyUpEvent, _, cx| {
+                if event.keystroke.key == "space" && this.space_pan_mode {
+                    this.space_pan_mode = false;
+                    cx.notify();
+                }
+            }))
             // Canvas mini-toolbar
             .child(
                 h_flex()
@@ -1620,23 +1665,6 @@ impl Render for HybridCanvasPanel {
                     .on_mouse_up(MouseButton::Left, cx.listener(Self::on_mouse_up))
                     .on_mouse_up(MouseButton::Middle, cx.listener(Self::on_mouse_up))
                     .on_scroll(cx.listener(Self::on_scroll_wheel))
-                    .on_key_down(cx.listener(|this, event: &KeyDownEvent, _, cx| {
-                        if event.keystroke.key == "space" && !this.space_pan_mode {
-                            this.space_pan_mode = true;
-                            cx.notify();
-                        } else if event.keystroke.key == "r"
-                            && !event.keystroke.modifiers.platform
-                            && !event.keystroke.modifiers.control
-                        {
-                            this.rotate_selected_unit(cx);
-                        }
-                    }))
-                    .on_key_up(cx.listener(|this, event: &KeyUpEvent, _, cx| {
-                        if event.keystroke.key == "space" && this.space_pan_mode {
-                            this.space_pan_mode = false;
-                            cx.notify();
-                        }
-                    }))
                     .child(
                         canvas(
                             move |bounds, _window, _cx| {
