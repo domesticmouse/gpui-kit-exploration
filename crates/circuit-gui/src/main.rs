@@ -31,7 +31,7 @@ use uuid::Uuid;
 
 gpui_kit::actions!(
     circuit_hybrid,
-    [Undo, Redo, Save, OpenCommandPalette]
+    [Undo, Redo, Save, OpenCommandPalette, Quit]
 );
 
 const DEFAULT_FIXTURE: &str =
@@ -688,7 +688,12 @@ fn main() {
         })
         .detach();
 
+        cx.on_action(|_: &Quit, cx| {
+            cx.quit();
+        });
+
         cx.bind_keys([
+            KeyBinding::new("cmd-q", Quit, None),
             KeyBinding::new("cmd-z", Undo, Some("HybridCanvasRoot")),
             KeyBinding::new("cmd-shift-z", Redo, Some("HybridCanvasRoot")),
             KeyBinding::new("cmd-s", Save, Some("HybridCanvasRoot")),
