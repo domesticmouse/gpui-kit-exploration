@@ -20,7 +20,7 @@
 - **Key active edits by stable domain ID (e.g., `Uuid`), never `row_ix`**, and clear `editing = None` in `rebuild_visible()` if filtering/sorting hides that record.
 - Inside `render_td`, when `(row.id, col_ix)` matches `self.editing`, return an `Input::new(input).xsmall()` wrapped in a `div().key_context("InlineEdit").on_action(...)` handling `Escape` cancel.
 - In `InputEvent::PressEnter` / `InputEvent::Blur`, verify `self.editing` still matches the record ID before committing (prevents double-commit when Enter blurs the input), clear `self.editing = None`, commit to the document entity, and refocus `table.focus_handle(cx).focus(window, cx)` on Enter.
-- For enum/chip cells (like an Assembly Bucket), render compact inline clickable chips directly in `render_td` with `on_mouse_down` + `cx.stop_propagation()` so clicking a chip commits immediately without fighting table cell selection.
+- For enum/chip cells (e.g., status or category badges), render compact inline clickable chips directly in `render_td` with `on_mouse_down` + `cx.stop_propagation()` so clicking a chip commits immediately without fighting table cell selection.
 
 ## `Tree` Selection & Dynamic Updates
 
@@ -33,7 +33,7 @@
 
 - Construct `let cmd_state = cx.new(|cx| CommandState::new(window, cx));` and immediately focus it via `cmd_state.update(cx, |s, cx| s.focus(window, cx))`.
 - Build grouped `CommandGroup::new().label(...).item(CommandItem::new().label(...).keywords(...).icon(icon.clone()))` alongside a parallel `Vec<Vec<MyAction>>` indexed by `IndexPath { section, row }` (local filtering never alters `IndexPath` coordinates passed to `on_confirm`).
-- `Command` is not `Clone`: construct `Command::new(&cmd_state)` **inside** the `window.open_dialog(cx, move |dialog, _, _| ...)` closure (cloning the `Vec<CommandGroup>` and action map) and render via `dialog.width(px(600.)).p_0().overlay_closable(true).close_button(false).child(cmd)`.
+- `Command` is not `Clone` and the dialog builder closure is `Fn` (invoked on every render): construct `Command::new(&cmd_state)` **inside** the `window.open_dialog(cx, move |dialog, _, _| ...)` closure (cloning the `Vec<CommandGroup>` and action map) and render via `dialog.width(px(600.)).p_0().overlay_closable(true).close_button(false).child(cmd)`.
 - Inside `on_confirm`, dispatch the action, call `window.close_dialog(cx)`, and refocus the root view so keyboard shortcuts remain active.
 - Bind `KeyBinding::new("cmd-k", OpenCommandPalette, None)` in the global (`None`) key context (with `.on_action(...)` on the root view) so `Cmd+K` works regardless of which floating HUD or panel currently holds focus.
 
@@ -44,3 +44,19 @@
   v_form().small().child(field().label("Value").child(Input::new(&self.value_input).xsmall()))
   ```
 - Track `(synced_entity_id, synced_revision)` on the inspector view and call `input.update(cx, |inp, cx| inp.set_value(val, window, cx))` only when selection or document revision changes (keeps typing uninterrupted while syncing automatically on Undo/Redo or live IPC updates).
+
+## `h_resizable` Split Panes & Segmented `TabBar`
+
+- Split panes use `h_resizable(id)` / `v_resizable(id)` with `resizable_panel()` children:
+  ```rust
+  h_resizable("main-split")
+      .child(
+          resizable_panel()
+              .size(px(320.))
+              .size_range(px(220.)..px(520.))
+              .child(sidebar_pane),
+      )
+      .child(resizable_panel().child(main_pane))
+  ```
+- `ResizablePanel` exposes `.size(Pixels)` and `.size_range(Range<Pixels>)` (there is **no** `.min_size(...)`). Never call `.flex_basis(...)`, `.absolute()`, or `.overflow_hidden()` directly on `resizable_panel()` — put layout/scroll modifiers on an inner `div()` instead.
+- `TabBar::new(id).segmented().selected_index(idx).on_click(|ix: &usize, window, cx| ...)` passes `&usize` as the click event payload.

@@ -42,7 +42,7 @@ let editor = cx.new(|cx| {
 
 ## 3. Zero-Dependency `InputHighlighter`
 
-Skip pulling C `tree-sitter` grammars by implementing `gpui_kit::base::input::InputHighlighter`:
+Skip pulling C `tree-sitter` grammars by implementing `gpui_kit::component::input::InputHighlighter` (re-exported from `gpui_kit::base::input::*`):
 
 - Store the text snapshot in `update(&mut self, _edit, text: &Rope, ...)`.
 - In `styles(&self, range: &Range<usize>, resolver: &dyn HighlightStyleResolver)`, return **ordered, non-overlapping** `(Range<usize>, HighlightStyle)` runs that **fully cover `range`**.
@@ -50,15 +50,15 @@ Skip pulling C `tree-sitter` grammars by implementing `gpui_kit::base::input::In
 
 ## 4. In-Process Rust LSP Providers
 
-All providers live in `gpui_kit::base::input::*` and return `Task<anyhow::Result<...>>` (`Task::ready(Ok(...))` for synchronous in-memory lookups):
+All providers and editor actions are re-exported from `gpui_kit::component::input::*` (or `gpui_kit::base::input::*` without the `component` feature) and return `Task<anyhow::Result<...>>` (`Task::ready(Ok(...))` for synchronous in-memory lookups):
 
 - **`CompletionProvider`**:
   - Implement `completions(&self, text: &Rope, offset: usize, trigger, window, cx)` and `is_completion_trigger(&self, offset, new_text, cx) -> bool`.
   - Use `CompletionTextEdit::Edit(TextEdit { range, new_text })` to replace the full value span after a key cleanly, and set `filter_text` when filtering by human names while inserting machine IDs/UUIDs.
-  - Trigger manually via `window.dispatch_action(Box::new(ShowCompletions), cx)` (after focusing `editor`).
+  - Trigger manually via `window.dispatch_action(Box::new(gpui_kit::component::input::ShowCompletions), cx)` (after focusing `editor`).
 - **`HoverProvider`**:
   - Return `Hover { contents: HoverContents::Markup(MarkupContent { kind: MarkupKind::Markdown, value }), range }`.
-  - Trigger via mouse hover (150 ms built-in delay) or keyboard shortcut bound to `ShowHover` in `Some("Input && mode == editor")` (or `ed.show_hover(window, cx)`).
+  - Trigger via mouse hover (150 ms built-in delay) or keyboard shortcut bound to `gpui_kit::component::input::ShowHover` in `Some("Input && mode == editor")` (or `ed.show_hover(window, cx)`).
 - **`InlayHintProvider`**:
   - Return `Vec<InlayHint>` over the requested byte `range` (convert via `text.offset_to_position(...)`). Set `padding_left: Some(true)` for end-of-line annotations (e.g. resolving UUIDs to human names inline without mutating canonical source).
 

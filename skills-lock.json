@@ -72,6 +72,14 @@
       "source": "domesticmouse/skills",
       "sourceType": "github"
     },
+    "gpui-kit": {
+      "commit": "9304f1fa846f6cfcfdbecd1fbb55afb13af10a8f",
+      "computedHash": "2373e99912440e04cbce29739d6e7eb8b554c3fa895298a7aebd8feff4ab6041",
+      "installMode": "copy",
+      "skillPath": "packs/gpui/gpui-kit/SKILL.md",
+      "source": "domesticmouse/skills",
+      "sourceType": "github"
+    },
     "grill-me": {
       "commit": "0cf239c83ccd814b53e8d526dd7bef0e9a49aca3",
       "computedHash": "ab1acb9fbd9eaee03da254abb8a8de228d1e7a07475fe959da4a5eefa34ea4b9",
@@ -297,8 +305,8 @@
       "sourceType": "github"
     },
     "wayfinder": {
-      "commit": "0cf239c83ccd814b53e8d526dd7bef0e9a49aca3",
-      "computedHash": "9cdc4c61a585c02b7b763f9961556c8404980e16d6901c1707e87ac84f67164c",
+      "commit": "61703f8f71d668e40369940cc95e0d758d02e67b",
+      "computedHash": "06a01b840b54691c52a158e4f6da070eb7442743c6c7bb202ad39b5ccf312c10",
       "installMode": "copy",
       "skillPath": "skills/engineering/wayfinder/SKILL.md",
       "source": "mattpocock/skills",
