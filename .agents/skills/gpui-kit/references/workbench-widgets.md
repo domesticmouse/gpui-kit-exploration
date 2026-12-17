@@ -6,7 +6,7 @@
    ```rust
    let (dock_area, dock_skin) = DockSkin::dock_area("workbench-dock", Some(1), window, cx);
    ```
-2. Every dockable panel implements `EventEmitter<PanelEvent>`, `Focusable`, `gpui_kit::component::dock::BasePanel` (`panel_name`, `closable`), and `gpui_kit::component::dock::Panel` (`title`, optional `toolbar_buttons`).
+2. Every dockable panel implements `EventEmitter<PanelEvent>`, `Focusable`, `gpui_kit::component::dock::BasePanel` (`panel_name`, `closable`), and `gpui_kit::component::dock::Panel` (`fn title(&mut self, _window: &mut Window, _cx: &mut Context<Self>) -> impl IntoElement`, optional `toolbar_buttons`).
 3. Wrap each `Entity<P>` with `panel_handle(entity)` before passing to `DockLayout::tabs().panel_view(handle, cx)` — without `panel_handle`, `DockSkin` cannot downcast to render tab titles/chrome.
 4. Capture `let panel_id = handle.panel_id(cx);` up front so cross-pane jumps can switch tabs via `dock_area.update(cx, |area, cx| area.select_panel(panel_id, window, cx))`.
 5. Configure edge docks with `area.set_dock(DockPlacement::Left | Right | Bottom, layout, window, cx)` and `area.set_dock_size(placement, px(265.), window, cx)`.
@@ -33,7 +33,7 @@
 
 - Construct `let cmd_state = cx.new(|cx| CommandState::new(window, cx));` and immediately focus it via `cmd_state.update(cx, |s, cx| s.focus(window, cx))`.
 - Build grouped `CommandGroup::new().label(...).item(CommandItem::new().label(...).keywords(...).icon(icon.clone()))` alongside a parallel `Vec<Vec<MyAction>>` indexed by `IndexPath { section, row }` (local filtering never alters `IndexPath` coordinates passed to `on_confirm`).
-- Render inside `window.open_dialog(cx, move |dialog, _, _| dialog.width(px(600.)).p_0().overlay_closable(true).close_button(false).child(cmd))`.
+- `Command` is not `Clone`: construct `Command::new(&cmd_state)` **inside** the `window.open_dialog(cx, move |dialog, _, _| ...)` closure (cloning the `Vec<CommandGroup>` and action map) and render via `dialog.width(px(600.)).p_0().overlay_closable(true).close_button(false).child(cmd)`.
 - Inside `on_confirm`, dispatch the action, call `window.close_dialog(cx)`, and refocus the root view so keyboard shortcuts remain active.
 
 ## `v_form` Inspector
